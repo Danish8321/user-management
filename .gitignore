@@ -1,0 +1,32 @@
+# .NET
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+project.assets.json
+*.nuget.cache
+*.nuget.g.props
+*.nuget.g.targets
+TestResults/
+[Cc]overage/
+*.trx
+.vs/
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# Node / Angular
+node_modules/
+client/dist/
+client/.angular/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local secrets
+appsettings.*.local.json
+*.env

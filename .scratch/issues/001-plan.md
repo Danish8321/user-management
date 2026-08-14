@@ -1,0 +1,78 @@
+---
+issue: 001-feature-access-control-groups-roles
+scope: Groups slice only (custom roles = follow-up plan, out of scope here)
+status: in-progress
+---
+
+# Plan: Groups feature slice (Keycloak-backed)
+
+Thinnest end-to-end slice: Operation/Client Admin create Keycloak groups scoped to one consuming app, assign users, read effective client-roles via API. Custom roles (spec stories 21-26) deferred to a follow-up plan — same pattern, avoid double scope in one pass.
+
+Stack decisions (repo was empty, greenfield):
+- Backend: .NET 10 Web API, solution `UserManagement.slnx` (XML solution format)
+  - `src/UserManagement.Api` (controllers/DTOs)
+  - `src/UserManagement.Domain` (scope rules, effective-role resolution logic)
+  - `src/UserManagement.Infrastructure` (Keycloak Admin REST client, EF Core audit store)
+  - `tests/UserManagement.Api.Tests` (integration, Testcontainers for Keycloak + Postgres)
+- Repo tooling: Central Package Management (`Directory.Packages.props`), shared `Directory.Build.props` (net10.0, nullable, ImplicitUsings, TreatWarningsAsErrors), `global.json` pinning SDK 10.0.302, `.editorconfig`, `.gitignore`.
+- Frontend: Angular app `client/` (standalone components, Angular v18+)
+- `.claude/scripts/check.sh`: `dotnet build UserManagement.slnx && dotnet test && (cd client && npm ci && npm run lint && npm test -- --watch=false)` — skips client block until `client/` scaffolded.
+
+## Tasks
+
+### 1. Scaffold solution + repo tooling
+Files: `UserManagement.slnx`, `src/UserManagement.Api/*`, `src/UserManagement.Domain/*`, `src/UserManagement.Infrastructure/*`, `tests/UserManagement.Api.Tests/*`, `client/*` (ng new), `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `.editorconfig`, `.gitignore`, `.claude/scripts/check.sh`, `.git` init.
+Change: `git init`; `dotnet new webapi/classlib/xunit`, wire project references; add CPM + shared props + global.json; `ng new client --routing --style=scss`; write `check.sh`.
+Verify: `bash .claude/scripts/check.sh` passes on scaffold (build succeeds, default tests/lint pass).
+Done so far: .NET 10 solution builds green (0 warn) with CPM + Directory.Build.props + global.json + .gitignore + .editorconfig + check.sh. STILL TODO: `git init` + first commit, `ng new client`, remove WeatherForecast/Class1 scaffold cruft.
+
+### 2. Keycloak Admin API client wrapper
+Files: `src/UserManagement.Infrastructure/Keycloak/KeycloakAdminClient.cs`, `src/UserManagement.Infrastructure/Keycloak/KeycloakOptions.cs`, `appsettings.json` (config section), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs`.
+Change: service-account client-credentials auth against Keycloak token endpoint, typed methods: `GetGroupsAsync(appClientId)`, `CreateGroupAsync`, `DeleteGroupAsync`, `AssignClientRolesToGroupAsync`, `AddUserToGroupAsync`, `RemoveUserFromGroupAsync`, `GetEffectiveClientRolesAsync(appClientId, userId)`. Wrap in `IKeycloakAdminClient` interface for testability.
+Verify: `dotnet test --filter KeycloakAdminClientTests` passes against Testcontainers Keycloak instance (real HTTP calls, not mocked).
+
+### 3. Group domain rules + scope enforcement
+Files: `src/UserManagement.Domain/Groups/GroupScope.cs`, `src/UserManagement.Domain/Groups/GroupService.cs`, `tests/UserManagement.Api.Tests/Groups/GroupServiceTests.cs`.
+Change: `GroupScope` (Global vs Client), path convention (`/global/{name}` vs `/clients/{clientId}/{name}`); `GroupService` methods `CreateGroup`, `DeleteGroup`, `AssignFeatures`, each taking the acting user's base role + client-id and rejecting Client Admin actions outside their own client or targeting Global scope; single-app isolation check (group's appClientId fixed at creation, feature assignment rejected if role belongs to a different client).
+Verify: `dotnet test --filter GroupServiceTests` — covers Global creation (Operation Admin only), Client-scoped creation/rejection, cross-app feature-assignment rejection.
+
+### 4. Group CRUD + membership API endpoints
+Files: `src/UserManagement.Api/Controllers/GroupsController.cs`, `src/UserManagement.Api/Dtos/GroupDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/GroupsControllerTests.cs`.
+Change: `POST /apps/{appClientId}/groups`, `DELETE /apps/{appClientId}/groups/{groupId}`, `PUT /apps/{appClientId}/groups/{groupId}/features`, `POST /apps/{appClientId}/groups/{groupId}/members`, `DELETE /apps/{appClientId}/groups/{groupId}/members/{userId}`, `POST /apps/{appClientId}/groups/{groupId}/members:bulk`. Wraps `GroupService` + `IKeycloakAdminClient`.
+Verify: `dotnet test --filter GroupsControllerTests` — 2xx on valid admin action, 403 on Client Admin cross-client/global attempt, 404 on unknown app/group.
+
+### 5. Effective-roles read endpoint (isolated per calling app)
+Files: `src/UserManagement.Api/Controllers/EffectiveRolesController.cs`, `tests/UserManagement.Api.Tests/Controllers/EffectiveRolesControllerTests.cs`.
+Change: `GET /apps/{appClientId}/users/{userId}/effective-roles` — validates caller's own Keycloak client credentials/audience matches `{appClientId}`; 403 if a different app's service account requests another app's roles; returns union of client-roles from group membership (custom roles out of scope this slice).
+Verify: `dotnet test --filter EffectiveRolesControllerTests` — same-app caller gets correct union; cross-app caller rejected and never receives the other app's data.
+
+### 6. Audit log persistence
+Files: `src/UserManagement.Infrastructure/Audit/AuditDbContext.cs`, `src/UserManagement.Infrastructure/Audit/AuditEvent.cs`, EF Core migration under `src/UserManagement.Infrastructure/Migrations/`, `src/UserManagement.Domain/Audit/IAuditLogger.cs`, wiring into `GroupService`/`GroupsController` mutating actions.
+Change: one append-only `AuditEvents` table (actor, target, action, before/after diff, timestamp, clientId). Read migration script per `schema-change` skill before applying.
+Verify: run `schema-change`-produced migration against local Postgres, confirm it's additive only (no drop-and-add); `dotnet test --filter AuditLogTests` — one log entry per mutating action with correct actor/target/diff.
+
+### 7. Angular: group admin service + list/create/delete UI
+Files: `client/src/app/features/groups/groups.service.ts`, `client/src/app/features/groups/group-list.component.ts` (+ html/scss), `client/src/app/features/groups/group-list.component.spec.ts`.
+Change: service calls endpoints from task 4; list page shows groups for selected app, create/delete actions; Client Admin view hides "Global" scope option (enforced server-side too, per task 3/4 — UI hiding is UX only).
+Verify: `ng test --watch=false` passes; manual run via `run` skill — create/delete a group through the UI against local backend.
+
+### 8. Angular: assign users to group UI (incl. bulk)
+Files: `client/src/app/features/groups/group-members.component.ts` (+ html/scss/spec).
+Change: add/remove single user, bulk-add multiple users, calls task-4 membership endpoints.
+Verify: `ng test --watch=false`; manual run — bulk-add 3 users, confirm membership list updates.
+
+### 9. End-to-end integration test: union resolution + isolation
+Files: `tests/UserManagement.Api.Tests/EndToEnd/EffectiveAccessE2ETests.cs`.
+Change: full-stack test (real Keycloak + Postgres via Testcontainers): create 2 groups in App A for a user, verify effective-roles union; create App B group, verify App A's effective-roles endpoint never leaks App B's roles and vice versa; verify Client Admin cannot create a Global group or touch another client's group via the real API.
+Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
+
+## Progress
+- [ ] 1. Scaffold
+- [ ] 2. Keycloak client
+- [ ] 3. Group domain rules
+- [ ] 4. Group CRUD API
+- [ ] 5. Effective-roles endpoint
+- [ ] 6. Audit log
+- [ ] 7. Angular group list/create/delete
+- [ ] 8. Angular member assignment
+- [ ] 9. E2E isolation test
