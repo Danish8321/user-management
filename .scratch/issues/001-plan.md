@@ -24,7 +24,8 @@ Stack decisions (repo was empty, greenfield):
 Files: `UserManagement.slnx`, `src/UserManagement.Api/*`, `src/UserManagement.Domain/*`, `src/UserManagement.Infrastructure/*`, `tests/UserManagement.Api.Tests/*`, `client/*` (ng new), `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `.editorconfig`, `.gitignore`, `.claude/scripts/check.sh`, `.git` init.
 Change: `git init`; `dotnet new webapi/classlib/xunit`, wire project references; add CPM + shared props + global.json; `ng new client --routing --style=scss`; write `check.sh`.
 Verify: `bash .claude/scripts/check.sh` passes on scaffold (build succeeds, default tests/lint pass).
-Done so far: .NET 10 solution builds green (0 warn) with CPM + Directory.Build.props + global.json + .gitignore + .editorconfig + check.sh. STILL TODO: `git init` + first commit, `ng new client`, remove WeatherForecast/Class1 scaffold cruft.
+Done: .NET 10 solution builds green (0 warn) with CPM + Directory.Build.props + global.json + .gitignore/.gitattributes/.editorconfig + check.sh; scaffold cruft removed; `git init` + baseline commit. Angular 22 `client/` scaffolded (standalone, no SSR, Vitest test runner, angular-eslint) via official Angular CLI MCP (`ng mcp`, registered as project MCP server `angular-cli`). `.claude/scripts/check.sh` green end-to-end (dotnet build/test + ng lint/test).
+Note: Angular 22 default test runner is Vitest, not Karma — no `--browsers` flag; `ng test` runs once via jsdom, not watch mode.
 
 ### 2. Keycloak Admin API client wrapper
 Files: `src/UserManagement.Infrastructure/Keycloak/KeycloakAdminClient.cs`, `src/UserManagement.Infrastructure/Keycloak/KeycloakOptions.cs`, `appsettings.json` (config section), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs`.
