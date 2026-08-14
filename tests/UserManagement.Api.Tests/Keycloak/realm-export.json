@@ -1,0 +1,82 @@
+{
+  "realm": "test",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "admin-service",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "admin-secret"
+    },
+    {
+      "clientId": "clm-app",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "clm-secret",
+      "defaultRoles": [],
+      "protocolMappers": []
+    },
+    {
+      "clientId": "other-app",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "other-secret"
+    }
+  ],
+  "roles": {
+    "client": {
+      "clm-app": [
+        { "name": "feature-a" },
+        { "name": "feature-b" }
+      ],
+      "other-app": [
+        { "name": "other-feature" }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "team-a",
+      "path": "/team-a",
+      "clientRoles": {
+        "clm-app": ["feature-a"]
+      }
+    },
+    {
+      "name": "team-b",
+      "path": "/team-b",
+      "clientRoles": {
+        "clm-app": ["feature-b"]
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
+      "groups": ["/team-a"]
+    },
+    {
+      "username": "service-account-admin-service",
+      "enabled": true,
+      "serviceAccountClientId": "admin-service",
+      "clientRoles": {
+        "realm-management": ["realm-admin"]
+      }
+    }
+  ]
+}

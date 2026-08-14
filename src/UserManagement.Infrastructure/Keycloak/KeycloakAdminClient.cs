@@ -1,0 +1,299 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
+
+namespace UserManagement.Infrastructure.Keycloak;
+
+public sealed class KeycloakAdminClient : IKeycloakAdminClient
+{
+    private readonly HttpClient _http;
+    private readonly KeycloakOptions _options;
+    private readonly SemaphoreSlim _tokenLock = new(1, 1);
+    private readonly Dictionary<string, string> _clientIdCache = new();
+
+    private string? _accessToken;
+    private DateTimeOffset _tokenExpiresAt = DateTimeOffset.MinValue;
+
+    public KeycloakAdminClient(HttpClient http, IOptions<KeycloakOptions> options)
+    {
+        _http = http;
+        _options = options.Value;
+        _http.BaseAddress ??= new Uri(_options.BaseUrl);
+    }
+
+    public async Task<IReadOnlyList<KeycloakGroup>> GetGroupsAsync(string appClientId, CancellationToken cancellationToken = default)
+    {
+        var kcClientId = await ResolveClientUuidAsync(appClientId, cancellationToken);
+
+        var tree = await SendAsync<List<GroupRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/groups?briefRepresentation=false", cancellationToken: cancellationToken)
+            ?? [];
+
+        var flattened = new List<GroupRepresentation>();
+        Flatten(tree, flattened);
+
+        var result = new List<KeycloakGroup>();
+        foreach (var group in flattened)
+        {
+            var roles = await SendAsync<List<RoleRepresentation>>(
+                HttpMethod.Get,
+                $"admin/realms/{_options.Realm}/groups/{group.Id}/role-mappings/clients/{kcClientId}",
+                cancellationToken: cancellationToken) ?? [];
+
+            if (roles.Count > 0)
+            {
+                result.Add(new KeycloakGroup(group.Id!, group.Name!, group.Path!));
+            }
+        }
+
+        return result;
+    }
+
+    public async Task<KeycloakGroup> CreateGroupAsync(string name, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(
+            HttpMethod.Post, $"admin/realms/{_options.Realm}/groups",
+            new GroupRepresentation { Name = name }, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        var location = response.Headers.Location
+            ?? throw new InvalidOperationException("Keycloak did not return a Location header for the created group.");
+        var groupId = location.Segments[^1];
+
+        var created = await SendAsync<GroupRepresentation>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/groups/{groupId}", cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException($"Group {groupId} was created but could not be re-read.");
+
+        return new KeycloakGroup(created.Id!, created.Name!, created.Path!);
+    }
+
+    public async Task DeleteGroupAsync(string groupId, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(
+            HttpMethod.Delete, $"admin/realms/{_options.Realm}/groups/{groupId}", body: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task AssignClientRolesToGroupAsync(
+        string groupId, string appClientId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default)
+    {
+        var kcClientId = await ResolveClientUuidAsync(appClientId, cancellationToken);
+
+        var existing = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get,
+            $"admin/realms/{_options.Realm}/groups/{groupId}/role-mappings/clients/{kcClientId}",
+            cancellationToken: cancellationToken) ?? [];
+
+        var toRemoveNames = existing.Select(r => r.Name).Except(roleNames).ToList();
+        if (toRemoveNames.Count > 0)
+        {
+            var toRemove = existing.Where(r => toRemoveNames.Contains(r.Name)).ToList();
+            using var removeResponse = await SendRawAsync(
+                HttpMethod.Delete,
+                $"admin/realms/{_options.Realm}/groups/{groupId}/role-mappings/clients/{kcClientId}",
+                toRemove, cancellationToken);
+            removeResponse.EnsureSuccessStatusCode();
+        }
+
+        var toAddNames = roleNames.Except(existing.Select(r => r.Name)).ToList();
+        if (toAddNames.Count > 0)
+        {
+            var available = await SendAsync<List<RoleRepresentation>>(
+                HttpMethod.Get, $"admin/realms/{_options.Realm}/clients/{kcClientId}/roles", cancellationToken: cancellationToken)
+                ?? [];
+
+            var toAdd = available.Where(r => toAddNames.Contains(r.Name)).ToList();
+            var missing = toAddNames.Except(toAdd.Select(r => r.Name)).ToList();
+            if (missing.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Client '{appClientId}' has no role(s) named: {string.Join(", ", missing)}.");
+            }
+
+            using var addResponse = await SendRawAsync(
+                HttpMethod.Post,
+                $"admin/realms/{_options.Realm}/groups/{groupId}/role-mappings/clients/{kcClientId}",
+                toAdd, cancellationToken);
+            addResponse.EnsureSuccessStatusCode();
+        }
+    }
+
+    public async Task AddUserToGroupAsync(string userId, string groupId, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(
+            HttpMethod.Put, $"admin/realms/{_options.Realm}/users/{userId}/groups/{groupId}", body: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task RemoveUserFromGroupAsync(string userId, string groupId, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(
+            HttpMethod.Delete, $"admin/realms/{_options.Realm}/users/{userId}/groups/{groupId}", body: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(
+        string appClientId, string userId, CancellationToken cancellationToken = default)
+    {
+        var kcClientId = await ResolveClientUuidAsync(appClientId, cancellationToken);
+
+        var direct = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get,
+            $"admin/realms/{_options.Realm}/users/{userId}/role-mappings/clients/{kcClientId}/composite",
+            cancellationToken: cancellationToken) ?? [];
+
+        var groups = await SendAsync<List<GroupRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/users/{userId}/groups", cancellationToken: cancellationToken)
+            ?? [];
+
+        var roleNames = new HashSet<string>(direct.Select(r => r.Name!));
+        foreach (var group in groups)
+        {
+            var groupRoles = await SendAsync<List<RoleRepresentation>>(
+                HttpMethod.Get,
+                $"admin/realms/{_options.Realm}/groups/{group.Id}/role-mappings/clients/{kcClientId}",
+                cancellationToken: cancellationToken) ?? [];
+
+            foreach (var role in groupRoles)
+            {
+                roleNames.Add(role.Name!);
+            }
+        }
+
+        return [.. roleNames];
+    }
+
+    private async Task<string> ResolveClientUuidAsync(string clientId, CancellationToken cancellationToken)
+    {
+        if (_clientIdCache.TryGetValue(clientId, out var cached))
+        {
+            return cached;
+        }
+
+        var matches = await SendAsync<List<ClientRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/clients?clientId={Uri.EscapeDataString(clientId)}",
+            cancellationToken: cancellationToken) ?? [];
+
+        var match = matches.FirstOrDefault()
+            ?? throw new InvalidOperationException($"No Keycloak client registered with clientId '{clientId}'.");
+
+        _clientIdCache[clientId] = match.Id!;
+        return match.Id!;
+    }
+
+    private static void Flatten(IEnumerable<GroupRepresentation> groups, List<GroupRepresentation> into)
+    {
+        foreach (var group in groups)
+        {
+            into.Add(group);
+            if (group.SubGroups is { Count: > 0 })
+            {
+                Flatten(group.SubGroups, into);
+            }
+        }
+    }
+
+    private async Task<T?> SendAsync<T>(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(method, path, body, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+        {
+            return default;
+        }
+
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    {
+        var token = await GetAccessTokenAsync(cancellationToken);
+
+        using var request = new HttpRequestMessage(method, path)
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) }
+        };
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        return await _http.SendAsync(request, cancellationToken);
+    }
+
+    private async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
+    {
+        if (_accessToken is not null && DateTimeOffset.UtcNow < _tokenExpiresAt)
+        {
+            return _accessToken;
+        }
+
+        await _tokenLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_accessToken is not null && DateTimeOffset.UtcNow < _tokenExpiresAt)
+            {
+                return _accessToken;
+            }
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post, $"realms/{_options.Realm}/protocol/openid-connect/token")
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["grant_type"] = "client_credentials",
+                    ["client_id"] = _options.AdminClientId,
+                    ["client_secret"] = _options.AdminClientSecret,
+                })
+            };
+
+            using var response = await _http.SendAsync(request, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            var token = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Keycloak token endpoint returned an empty response.");
+
+            _accessToken = token.AccessToken;
+            // Refresh a little early to avoid racing the server's own expiry.
+            _tokenExpiresAt = DateTimeOffset.UtcNow.AddSeconds(Math.Max(token.ExpiresIn - 10, 5));
+            return _accessToken;
+        }
+        finally
+        {
+            _tokenLock.Release();
+        }
+    }
+
+    private sealed class TokenResponse
+    {
+        [JsonPropertyName("access_token")]
+        public required string AccessToken { get; init; }
+
+        [JsonPropertyName("expires_in")]
+        public int ExpiresIn { get; init; }
+    }
+
+    private sealed class ClientRepresentation
+    {
+        public string? Id { get; init; }
+        public string? ClientId { get; init; }
+    }
+
+    private sealed class GroupRepresentation
+    {
+        public string? Id { get; init; }
+        public string? Name { get; init; }
+        public string? Path { get; init; }
+        public List<GroupRepresentation>? SubGroups { get; init; }
+    }
+
+    private sealed class RoleRepresentation
+    {
+        public string? Id { get; init; }
+        public required string Name { get; init; }
+    }
+}

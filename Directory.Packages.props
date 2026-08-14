@@ -9,6 +9,7 @@
   <ItemGroup>
     <!-- Api -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.11" />
     <!-- Transitive pin: patches GHSA-v5pm-xwqc-g5wc in Microsoft.OpenApi 2.0.0 -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.12.0" />
   </ItemGroup>
@@ -17,8 +18,10 @@
     <!-- Test stack -->
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="Testcontainers" Version="4.14.0" />
+    <PackageVersion Include="Testcontainers.Keycloak" Version="4.14.0" />
   </ItemGroup>
 
 </Project>
