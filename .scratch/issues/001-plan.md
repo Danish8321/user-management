@@ -43,10 +43,10 @@ Change: `POST /apps/{appClientId}/groups`, `DELETE /apps/{appClientId}/groups/{g
 Note: delete/features/members endpoints take the group's scope `path` as a query param (client already holds it from list/create) rather than reading it back from Keycloak — no group-by-id read method exists yet; acceptable for this slice, revisit if a dedicated GET endpoint is added later. Single-app isolation (`EnsureSingleAppScope`) not yet wired into the features endpoint — needs a way to read a group's already-assigned app, deferred.
 Verify: `dotnet test --filter GroupsControllerTests` — **14/14 passed** (HTTP tests via `WebApplicationFactory<Program>` + `FakeKeycloakAdminClient`, per user decision — real Keycloak already covered at task 2's seam). Full `bash .claude/scripts/check.sh` — dotnet build 0/0, dotnet test **36/36 passed**, client lint clean, client test 1/1 passed. Task 4 done and verified 2026-08-15.
 
-### 5. Effective-roles read endpoint (isolated per calling app)
-Files: `src/UserManagement.Api/Controllers/EffectiveRolesController.cs`, `tests/UserManagement.Api.Tests/Controllers/EffectiveRolesControllerTests.cs`.
-Change: `GET /apps/{appClientId}/users/{userId}/effective-roles` — validates caller's own Keycloak client credentials/audience matches `{appClientId}`; 403 if a different app's service account requests another app's roles; returns union of client-roles from group membership (custom roles out of scope this slice).
-Verify: `dotnet test --filter EffectiveRolesControllerTests` — same-app caller gets correct union; cross-app caller rejected and never receives the other app's data.
+### 5. Effective-roles read endpoint (isolated per calling app) — DONE
+Files: `src/UserManagement.Api/Controllers/EffectiveRolesController.cs`, `tests/UserManagement.Api.Tests/Controllers/EffectiveRolesControllerTests.cs`, `src/UserManagement.Api/Auth/ActingUserMiddleware.cs` (extended).
+Change: `GET /apps/{appClientId}/users/{userId}/effective-roles` — stub caller identity via `X-Client-Id` header (service-to-service route, not an admin action — `ActingUserMiddleware` branches: admin routes still 401 without `X-Role`, this route only needs `X-Client-Id`); 403 if it doesn't match `{appClientId}`; returns `IKeycloakAdminClient.GetEffectiveClientRolesAsync` result directly.
+Verify: `dotnet test --filter EffectiveRolesControllerTests` — **3/3 passed** (same-app returns roles, cross-app 403 with no role leakage in body, missing `X-Client-Id` rejected). Full `bash .claude/scripts/check.sh` — dotnet test **39/39 passed**, client lint clean, client test 1/1 passed. Task 5 done and verified 2026-08-15.
 
 ### 6. Audit log persistence
 Files: `src/UserManagement.Infrastructure/Audit/AuditDbContext.cs`, `src/UserManagement.Infrastructure/Audit/AuditEvent.cs`, EF Core migration under `src/UserManagement.Infrastructure/Migrations/`, `src/UserManagement.Domain/Audit/IAuditLogger.cs`, wiring into `GroupService`/`GroupsController` mutating actions.
@@ -73,7 +73,7 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 - [x] 2. Keycloak client
 - [x] 3. Group domain rules
 - [x] 4. Group CRUD API
-- [ ] 5. Effective-roles endpoint
+- [x] 5. Effective-roles endpoint
 - [ ] 6. Audit log
 - [ ] 7. Angular group list/create/delete
 - [ ] 8. Angular member assignment
