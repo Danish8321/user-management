@@ -1,6 +1,12 @@
 <section class="group-list">
   <h2>Groups</h2>
 
+  @if (isLoading()) {
+    <p>Loading groups...</p>
+  } @else if (loadError()) {
+    <p class="error" role="alert">Could not load groups.</p>
+  }
+
   <ul>
     @for (group of groups(); track group.id) {
       <li>
@@ -9,17 +15,23 @@
         <button type="button" (click)="deleteGroup(group)">Delete</button>
       </li>
     } @empty {
-      <li class="empty">No groups yet.</li>
+      @if (!isLoading()) {
+        <li class="empty">No groups yet.</li>
+      }
     }
   </ul>
 
-  <form (submit)="$event.preventDefault(); createGroup()">
-    <input type="text" [ngModel]="newGroupName()" (ngModelChange)="newGroupName.set($event)" name="name"
-      placeholder="Group name" />
+  <form [formRoot]="createForm" (submit)="createGroup()">
+    <label>
+      Group name
+      <input [formField]="createForm.name" />
+    </label>
+    @if (createForm.name().touched() && createForm.name().invalid()) {
+      <p class="error" role="alert">{{ createForm.name().errors()[0].message }}</p>
+    }
     @if (canCreateGlobal()) {
       <label>
-        <input type="checkbox" [ngModel]="createAsGlobal()" (ngModelChange)="createAsGlobal.set($event)"
-          name="global" />
+        <input type="checkbox" [formField]="createForm.global" />
         Global
       </label>
     }

@@ -17,17 +17,6 @@ describe('GroupsService', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('lists groups for an app', () => {
-    let result: unknown;
-    service.list('clm-app').subscribe((r) => (result = r));
-
-    const req = httpMock.expectOne('/apps/clm-app/groups');
-    expect(req.request.method).toBe('GET');
-    req.flush([{ id: 'g1', name: 'team-a', path: '/global/team-a' }]);
-
-    expect(result).toEqual([{ id: 'g1', name: 'team-a', path: '/global/team-a' }]);
-  });
-
   it('creates a group', () => {
     service.create('clm-app', { name: 'team-a', clientId: null }).subscribe();
 

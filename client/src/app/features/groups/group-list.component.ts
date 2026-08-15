@@ -1,10 +1,11 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { httpResource } from '@angular/common/http';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { FormField, FormRoot, form, required } from '@angular/forms/signals';
 import { GroupResponse, GroupsService } from './groups.service';
 
 @Component({
   selector: 'app-group-list',
-  imports: [FormsModule],
+  imports: [FormField, FormRoot],
   templateUrl: './group-list.component.html',
   styleUrl: './group-list.component.scss',
 })
@@ -17,39 +18,38 @@ export class GroupListComponent {
   /** The caller's own client id, used to scope groups they create when they're a Client Admin. */
   readonly callerClientId = input<string | null>(null);
 
-  readonly groups = signal<GroupResponse[]>([]);
-  readonly newGroupName = signal('');
-  readonly createAsGlobal = signal(false);
+  private readonly groupsResource = httpResource<GroupResponse[]>(
+    () => `/apps/${this.appClientId()}/groups`,
+  );
+  readonly groups = computed(() => this.groupsResource.value() ?? []);
+  readonly isLoading = this.groupsResource.isLoading;
+  readonly loadError = this.groupsResource.error;
 
-  canCreateGlobal() {
-    return !this.isClientAdmin();
-  }
+  readonly canCreateGlobal = computed(() => !this.isClientAdmin());
 
-  constructor() {
-    effect(() => {
-      this.appClientId();
-      this.reload();
-    });
-  }
-
-  reload() {
-    this.groupsService.list(this.appClientId()).subscribe((groups) => this.groups.set(groups));
-  }
+  readonly createModel = signal({ name: '', global: false });
+  readonly createForm = form(this.createModel, (schemaPath) => {
+    required(schemaPath.name, { message: 'Group name is required' });
+  });
 
   createGroup() {
-    const name = this.newGroupName().trim();
-    if (!name) {
+    if (this.createForm().invalid()) {
+      this.createForm().markAsTouched();
       return;
     }
 
-    const clientId = this.canCreateGlobal() && this.createAsGlobal() ? null : this.callerClientId();
+    const { name, global } = this.createModel();
+    const clientId = this.canCreateGlobal() && global ? null : this.callerClientId();
+
     this.groupsService.create(this.appClientId(), { name, clientId }).subscribe(() => {
-      this.newGroupName.set('');
-      this.reload();
+      this.createModel.set({ name: '', global: false });
+      this.groupsResource.reload();
     });
   }
 
   deleteGroup(group: GroupResponse) {
-    this.groupsService.delete(this.appClientId(), group.id, group.path).subscribe(() => this.reload());
+    this.groupsService
+      .delete(this.appClientId(), group.id, group.path)
+      .subscribe(() => this.groupsResource.reload());
   }
 }
