@@ -30,7 +30,7 @@ Note: Angular 22 default test runner is Vitest, not Karma — no `--browsers` fl
 ### 2. Keycloak Admin API client wrapper — DONE, pending Docker run
 Files: `src/UserManagement.Infrastructure/Keycloak/{KeycloakAdminClient,KeycloakOptions,KeycloakGroup,IKeycloakAdminClient}.cs`, `tests/UserManagement.Api.Tests/Keycloak/{KeycloakAdminClientTests,KeycloakContainerFixture,realm-export.json}.cs`.
 Change: service-account client-credentials auth (cached token, refreshed 10s early) against Keycloak token endpoint; typed methods `GetGroupsAsync(appClientId)`, `CreateGroupAsync`, `DeleteGroupAsync`, `AssignClientRolesToGroupAsync` (diff+replace), `AddUserToGroupAsync`, `RemoveUserFromGroupAsync`, `GetEffectiveClientRolesAsync(appClientId, userId)` (union of direct + all-groups client-roles) behind `IKeycloakAdminClient`. New deps: `Microsoft.Extensions.Options`, `Testcontainers`/`Testcontainers.Keycloak` 4.14.0, switched test stack `xunit`→`xunit.v3` (user directive).
-Verify: builds clean (0 warn, `TreatWarningsAsErrors`). `dotnet test --filter KeycloakAdminClientTests` compiles and the fixture attempts a real Testcontainers Keycloak — **fails locally with `DockerUnavailableException`, not a code error** (Docker Desktop daemon not running on this machine). Needs a run with Docker up before this task is truly green; user chose "build now, verify later" for this reason.
+Verify: builds clean (0 warn, `TreatWarningsAsErrors`). `dotnet test --filter KeycloakAdminClientTests` — **6/6 passed** against a real Testcontainers Keycloak (Docker started, re-run 2026-08-15). Task 2 done and verified.
 
 ### 3. Group domain rules + scope enforcement
 Files: `src/UserManagement.Domain/Groups/GroupScope.cs`, `src/UserManagement.Domain/Groups/GroupService.cs`, `tests/UserManagement.Api.Tests/Groups/GroupServiceTests.cs`.
@@ -68,8 +68,8 @@ Change: full-stack test (real Keycloak + Postgres via Testcontainers): create 2 
 Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 
 ## Progress
-- [ ] 1. Scaffold
-- [ ] 2. Keycloak client
+- [x] 1. Scaffold
+- [x] 2. Keycloak client
 - [ ] 3. Group domain rules
 - [ ] 4. Group CRUD API
 - [ ] 5. Effective-roles endpoint
