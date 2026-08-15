@@ -48,10 +48,11 @@ Files: `src/UserManagement.Api/Controllers/EffectiveRolesController.cs`, `tests/
 Change: `GET /apps/{appClientId}/users/{userId}/effective-roles` — stub caller identity via `X-Client-Id` header (service-to-service route, not an admin action — `ActingUserMiddleware` branches: admin routes still 401 without `X-Role`, this route only needs `X-Client-Id`); 403 if it doesn't match `{appClientId}`; returns `IKeycloakAdminClient.GetEffectiveClientRolesAsync` result directly.
 Verify: `dotnet test --filter EffectiveRolesControllerTests` — **3/3 passed** (same-app returns roles, cross-app 403 with no role leakage in body, missing `X-Client-Id` rejected). Full `bash .claude/scripts/check.sh` — dotnet test **39/39 passed**, client lint clean, client test 1/1 passed. Task 5 done and verified 2026-08-15.
 
-### 6. Audit log persistence
-Files: `src/UserManagement.Infrastructure/Audit/AuditDbContext.cs`, `src/UserManagement.Infrastructure/Audit/AuditEvent.cs`, EF Core migration under `src/UserManagement.Infrastructure/Migrations/`, `src/UserManagement.Domain/Audit/IAuditLogger.cs`, wiring into `GroupService`/`GroupsController` mutating actions.
-Change: one append-only `AuditEvents` table (actor, target, action, before/after diff, timestamp, clientId). Read migration script per `schema-change` skill before applying.
-Verify: run `schema-change`-produced migration against local Postgres, confirm it's additive only (no drop-and-add); `dotnet test --filter AuditLogTests` — one log entry per mutating action with correct actor/target/diff.
+### 6. Audit log persistence — DONE
+Files: `src/UserManagement.Domain/Audit/{AuditEvent,IAuditLogger}.cs`, `src/UserManagement.Infrastructure/Audit/{AuditDbContext,AuditDbContextFactory,EfAuditLogger}.cs`, `src/UserManagement.Infrastructure/Audit/Migrations/20260815092520_InitialCreate.cs`, `.claude/scripts/schema.sh`, `docker-compose.yml`, wiring into `GroupsController` mutating actions.
+Change: append-only `audit_events` table (actor, target, action, before/after JSON, timestamp, clientId), PostgreSQL (user decision). Local dev Postgres via `docker-compose.yml` on host port **5433** (5432 was already bound by a pre-existing native Windows Postgres service — first `schema.sh apply` silently hit that instance instead of the container; caught by manually checking `psql \dt` rather than trusting `ef migrations list` alone, per the schema-change skill's "read it anyway" discipline). `dotnet-ef` installed as a local tool; `schema.sh new/apply/verify` wraps it, per CLAUDE.md's "schema changes go through schema.sh only."
+Migration reviewed per `schema-change` skill: single `CreateTable` (no drop-and-add), `Down` is a true `DropTable` inverse, no destructive ops, empty table — approved and applied.
+Verify: `dotnet test --filter EfAuditLoggerTests` — **2/2 passed** against a real Postgres (Testcontainers.PostgreSql, EF-migrated) — proves persistence. `dotnet test --filter GroupsControllerTests` — **15/15 passed** (incl. one asserting `Create` logs a `CreateGroup` audit event via `FakeAuditLogger`, per user-confirmed two-level seam). Full `bash .claude/scripts/check.sh` — dotnet test **42/42 passed**, client lint clean, client test 1/1 passed. Task 6 done and verified 2026-08-15.
 
 ### 7. Angular: group admin service + list/create/delete UI
 Files: `client/src/app/features/groups/groups.service.ts`, `client/src/app/features/groups/group-list.component.ts` (+ html/scss), `client/src/app/features/groups/group-list.component.spec.ts`.
@@ -74,7 +75,7 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 - [x] 3. Group domain rules
 - [x] 4. Group CRUD API
 - [x] 5. Effective-roles endpoint
-- [ ] 6. Audit log
+- [x] 6. Audit log
 - [ ] 7. Angular group list/create/delete
 - [ ] 8. Angular member assignment
 - [ ] 9. E2E isolation test
