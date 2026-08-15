@@ -5,24 +5,36 @@ namespace UserManagement.Api.Auth;
 /// <summary>
 /// Stub caller-identity resolution: reads trusted X-Role / X-Client-Id headers.
 /// Not real authentication — a placeholder until Keycloak JWT bearer auth lands.
-/// Missing/unknown X-Role yields 401.
+/// Admin routes (group management) need X-Role and 401 without it. Service-to-service routes
+/// (effective-roles, called by another app's backend with its own client credentials, not an
+/// acting admin) only need X-Client-Id — no X-Role is sent for those.
 /// </summary>
 public sealed class ActingUserMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, ActingUserAccessor accessor)
     {
-        if (!context.Request.Headers.TryGetValue("X-Role", out var roleHeader)
-            || !Enum.TryParse<BaseRole>(roleHeader, ignoreCase: true, out var role))
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return;
-        }
-
         var clientId = context.Request.Headers.TryGetValue("X-Client-Id", out var clientIdHeader)
             ? clientIdHeader.ToString()
             : null;
+        clientId = string.IsNullOrWhiteSpace(clientId) ? null : clientId;
 
-        accessor.Current = new ActingUser(role, string.IsNullOrWhiteSpace(clientId) ? null : clientId);
+        var isServiceRoute = context.Request.Path.Value?.Contains("/effective-roles", StringComparison.OrdinalIgnoreCase) == true;
+
+        if (!context.Request.Headers.TryGetValue("X-Role", out var roleHeader)
+            || !Enum.TryParse<BaseRole>(roleHeader, ignoreCase: true, out var role))
+        {
+            if (!isServiceRoute)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
+            accessor.Current = new ActingUser(default, clientId);
+            await next(context);
+            return;
+        }
+
+        accessor.Current = new ActingUser(role, clientId);
 
         await next(context);
     }

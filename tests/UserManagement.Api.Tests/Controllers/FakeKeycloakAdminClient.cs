@@ -7,6 +7,9 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 {
     public List<(string Name, string? ParentPath)> CreatedGroups { get; } = [];
 
+    /// <summary>Keyed "{appClientId}:{userId}" -> canned effective-roles result for GetEffectiveClientRolesAsync.</summary>
+    public Dictionary<string, IReadOnlyList<string>> EffectiveRoles { get; } = [];
+
     public Task<IReadOnlyList<KeycloakGroup>> GetGroupsAsync(string appClientId, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<KeycloakGroup>>([]);
 
@@ -30,5 +33,5 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         => Task.CompletedTask;
 
     public Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(string appClientId, string userId, CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<string>>([]);
+        => Task.FromResult(EffectiveRoles.TryGetValue($"{appClientId}:{userId}", out var roles) ? roles : []);
 }
