@@ -32,10 +32,10 @@ Files: `src/UserManagement.Infrastructure/Keycloak/{KeycloakAdminClient,Keycloak
 Change: service-account client-credentials auth (cached token, refreshed 10s early) against Keycloak token endpoint; typed methods `GetGroupsAsync(appClientId)`, `CreateGroupAsync`, `DeleteGroupAsync`, `AssignClientRolesToGroupAsync` (diff+replace), `AddUserToGroupAsync`, `RemoveUserFromGroupAsync`, `GetEffectiveClientRolesAsync(appClientId, userId)` (union of direct + all-groups client-roles) behind `IKeycloakAdminClient`. New deps: `Microsoft.Extensions.Options`, `Testcontainers`/`Testcontainers.Keycloak` 4.14.0, switched test stack `xunit`→`xunit.v3` (user directive).
 Verify: builds clean (0 warn, `TreatWarningsAsErrors`). `dotnet test --filter KeycloakAdminClientTests` — **6/6 passed** against a real Testcontainers Keycloak (Docker started, re-run 2026-08-15). Task 2 done and verified.
 
-### 3. Group domain rules + scope enforcement
-Files: `src/UserManagement.Domain/Groups/GroupScope.cs`, `src/UserManagement.Domain/Groups/GroupService.cs`, `tests/UserManagement.Api.Tests/Groups/GroupServiceTests.cs`.
-Change: `GroupScope` (Global vs Client), path convention (`/global/{name}` vs `/clients/{clientId}/{name}`); `GroupService` methods `CreateGroup`, `DeleteGroup`, `AssignFeatures`, each taking the acting user's base role + client-id and rejecting Client Admin actions outside their own client or targeting Global scope; single-app isolation check (group's appClientId fixed at creation, feature assignment rejected if role belongs to a different client).
-Verify: `dotnet test --filter GroupServiceTests` — covers Global creation (Operation Admin only), Client-scoped creation/rejection, cross-app feature-assignment rejection.
+### 3. Group domain rules + scope enforcement — DONE
+Files: `src/UserManagement.Domain/Groups/{BaseRole,GroupScope,GroupService,GroupAccessDeniedException,CrossAppGroupAssignmentException}.cs`, `tests/UserManagement.Api.Tests/Groups/GroupServiceTests.cs`.
+Change: `GroupScope` (Global vs Client), path convention (`/global/{name}` vs `/clients/{clientId}/{name}`), round-trips via `ToPath`/`FromPath`; `GroupService` pure decision logic (no I/O): `EnsureCanManageGroupDefinition` (Client Admin restricted to own client, Global is Operation-Admin-only), `EnsureCanManageMembership` (Client Admin may also manage Global-group membership for their own client's users), `EnsureSingleAppScope` (group locked to one consuming app once feature roles assigned).
+Verify: `dotnet test UserManagement.slnx` — **21/21 passed** (14 GroupServiceTests + 6 KeycloakAdminClientTests + 1 placeholder). `cd client && npm ci && npm run lint && npm test` — lint clean, **1/1 passed**. Task 3 done and verified 2026-08-15.
 
 ### 4. Group CRUD + membership API endpoints
 Files: `src/UserManagement.Api/Controllers/GroupsController.cs`, `src/UserManagement.Api/Dtos/GroupDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/GroupsControllerTests.cs`.
@@ -70,7 +70,7 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 ## Progress
 - [x] 1. Scaffold
 - [x] 2. Keycloak client
-- [ ] 3. Group domain rules
+- [x] 3. Group domain rules
 - [ ] 4. Group CRUD API
 - [ ] 5. Effective-roles endpoint
 - [ ] 6. Audit log
