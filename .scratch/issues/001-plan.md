@@ -54,10 +54,10 @@ Change: append-only `audit_events` table (actor, target, action, before/after JS
 Migration reviewed per `schema-change` skill: single `CreateTable` (no drop-and-add), `Down` is a true `DropTable` inverse, no destructive ops, empty table — approved and applied.
 Verify: `dotnet test --filter EfAuditLoggerTests` — **2/2 passed** against a real Postgres (Testcontainers.PostgreSql, EF-migrated) — proves persistence. `dotnet test --filter GroupsControllerTests` — **15/15 passed** (incl. one asserting `Create` logs a `CreateGroup` audit event via `FakeAuditLogger`, per user-confirmed two-level seam). Full `bash .claude/scripts/check.sh` — dotnet test **42/42 passed**, client lint clean, client test 1/1 passed. Task 6 done and verified 2026-08-15.
 
-### 7. Angular: group admin service + list/create/delete UI
-Files: `client/src/app/features/groups/groups.service.ts`, `client/src/app/features/groups/group-list.component.ts` (+ html/scss), `client/src/app/features/groups/group-list.component.spec.ts`.
-Change: service calls endpoints from task 4; list page shows groups for selected app, create/delete actions; Client Admin view hides "Global" scope option (enforced server-side too, per task 3/4 — UI hiding is UX only).
-Verify: `ng test --watch=false` passes; manual run via `run` skill — create/delete a group through the UI against local backend.
+### 7. Angular: group admin service + list/create/delete UI — DONE
+Files: `client/src/app/features/groups/{groups.service,groups.service.spec,group-list.component,group-list.component.spec}.ts` (+ html/scss), `client/src/app/api-types.ts` (generated), `client/eslint.config.js` (excludes generated file from lint), `client/.npmrc` (legacy-peer-deps, TS 6 vs openapi-typescript's `^5.x` peer), `src/UserManagement.Api/Controllers/GroupsController.cs` (new `GET /apps/{appClientId}/groups` list action — missing endpoint discovered while building the list UI, added same task), `src/UserManagement.Api/Auth/ActingUserMiddleware.cs` (bugfix: exempted `/openapi` from stub-auth, was 401ing the OpenAPI doc the type generator reads).
+Change: `openapi-typescript` generates `api-types.ts` from the Api's live `/openapi/v1.json` (user decision, over hand-written interfaces, per CLAUDE.md's contract-generation rule). `GroupsService` wraps list/create/delete endpoints, typed via the generated schema. `GroupListComponent` (standalone, signals) loads groups for the selected app on init/appClientId change, creates (Client Admin scoped to `callerClientId`, Global option hidden unless Operation Admin), deletes, reloads after each mutation.
+Verify: `dotnet test` — **44/44 passed** (new `Any_authenticated_admin_can_list_groups_for_an_app` test). `ng test --watch=false` — **8/8 passed** (4 new: service list/create/delete via `HttpTestingController`, component load/create/delete/hide-Global via fake `GroupsService`). Full `bash .claude/scripts/check.sh` green end-to-end. Task 7 done and verified 2026-08-15.
 
 ### 8. Angular: assign users to group UI (incl. bulk)
 Files: `client/src/app/features/groups/group-members.component.ts` (+ html/scss/spec).
@@ -76,6 +76,6 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 - [x] 4. Group CRUD API
 - [x] 5. Effective-roles endpoint
 - [x] 6. Audit log
-- [ ] 7. Angular group list/create/delete
+- [x] 7. Angular group list/create/delete
 - [ ] 8. Angular member assignment
 - [ ] 9. E2E isolation test

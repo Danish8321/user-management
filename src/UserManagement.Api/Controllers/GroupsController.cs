@@ -12,6 +12,13 @@ namespace UserManagement.Api.Controllers;
 [Route("apps/{appClientId}/groups")]
 public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAdminClient keycloak, IAuditLogger audit) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<GroupResponse>>> List(string appClientId, CancellationToken cancellationToken)
+    {
+        var groups = await keycloak.GetGroupsAsync(appClientId, cancellationToken);
+        return Ok(groups.Select(g => new GroupResponse(g.Id, g.Name, g.Path)).ToList());
+    }
+
     [HttpPost]
     public async Task<ActionResult<GroupResponse>> Create(
         string appClientId, [FromBody] CreateGroupRequest request, CancellationToken cancellationToken)

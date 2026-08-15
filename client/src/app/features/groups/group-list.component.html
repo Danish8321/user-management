@@ -1,0 +1,28 @@
+<section class="group-list">
+  <h2>Groups</h2>
+
+  <ul>
+    @for (group of groups(); track group.id) {
+      <li>
+        <span>{{ group.name }}</span>
+        <span class="path">{{ group.path }}</span>
+        <button type="button" (click)="deleteGroup(group)">Delete</button>
+      </li>
+    } @empty {
+      <li class="empty">No groups yet.</li>
+    }
+  </ul>
+
+  <form (submit)="$event.preventDefault(); createGroup()">
+    <input type="text" [ngModel]="newGroupName()" (ngModelChange)="newGroupName.set($event)" name="name"
+      placeholder="Group name" />
+    @if (canCreateGlobal()) {
+      <label>
+        <input type="checkbox" [ngModel]="createAsGlobal()" (ngModelChange)="createAsGlobal.set($event)"
+          name="global" />
+        Global
+      </label>
+    }
+    <button type="submit">Create</button>
+  </form>
+</section>
