@@ -11,7 +11,12 @@ public interface IKeycloakAdminClient
     /// <summary>Groups that carry at least one client-role mapping for <paramref name="appClientId"/>.</summary>
     Task<IReadOnlyList<KeycloakGroup>> GetGroupsAsync(string appClientId, CancellationToken cancellationToken = default);
 
-    Task<KeycloakGroup> CreateGroupAsync(string name, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Creates a group named <paramref name="name"/>. If <paramref name="parentPath"/> is given
+    /// (e.g. "/clients/acme"), creates it as a subgroup there, creating any missing ancestor
+    /// groups along the way; otherwise creates it top-level.
+    /// </summary>
+    Task<KeycloakGroup> CreateGroupAsync(string name, string? parentPath = null, CancellationToken cancellationToken = default);
 
     Task DeleteGroupAsync(string groupId, CancellationToken cancellationToken = default);
 

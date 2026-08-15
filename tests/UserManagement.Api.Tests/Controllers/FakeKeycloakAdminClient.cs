@@ -1,0 +1,34 @@
+using UserManagement.Infrastructure.Keycloak;
+
+namespace UserManagement.Api.Tests.Controllers;
+
+/// <summary>Records calls and returns canned data — the test fake for controller-level HTTP tests (task 4's seam).</summary>
+public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
+{
+    public List<(string Name, string? ParentPath)> CreatedGroups { get; } = [];
+
+    public Task<IReadOnlyList<KeycloakGroup>> GetGroupsAsync(string appClientId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<KeycloakGroup>>([]);
+
+    public Task<KeycloakGroup> CreateGroupAsync(string name, string? parentPath = null, CancellationToken cancellationToken = default)
+    {
+        CreatedGroups.Add((name, parentPath));
+        var path = parentPath is null ? $"/{name}" : $"{parentPath}/{name}";
+        return Task.FromResult(new KeycloakGroup(Guid.NewGuid().ToString(), name, path));
+    }
+
+    public Task DeleteGroupAsync(string groupId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task AssignClientRolesToGroupAsync(string groupId, string appClientId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task AddUserToGroupAsync(string userId, string groupId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task RemoveUserFromGroupAsync(string userId, string groupId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(string appClientId, string userId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<string>>([]);
+}

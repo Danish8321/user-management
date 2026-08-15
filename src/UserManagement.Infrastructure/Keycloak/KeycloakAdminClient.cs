@@ -50,11 +50,14 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
         return result;
     }
 
-    public async Task<KeycloakGroup> CreateGroupAsync(string name, CancellationToken cancellationToken = default)
+    public async Task<KeycloakGroup> CreateGroupAsync(string name, string? parentPath = null, CancellationToken cancellationToken = default)
     {
+        var createPath = parentPath is null
+            ? $"admin/realms/{_options.Realm}/groups"
+            : $"admin/realms/{_options.Realm}/groups/{await EnsureGroupPathAsync(parentPath, cancellationToken)}/children";
+
         using var response = await SendRawAsync(
-            HttpMethod.Post, $"admin/realms/{_options.Realm}/groups",
-            new GroupRepresentation { Name = name }, cancellationToken);
+            HttpMethod.Post, createPath, new GroupRepresentation { Name = name }, cancellationToken);
 
         response.EnsureSuccessStatusCode();
 
@@ -67,6 +70,42 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
             ?? throw new InvalidOperationException($"Group {groupId} was created but could not be re-read.");
 
         return new KeycloakGroup(created.Id!, created.Name!, created.Path!);
+    }
+
+    /// <summary>Walks a "/a/b/c" path, creating any missing group at each level, and returns the leaf group's id.</summary>
+    private async Task<string> EnsureGroupPathAsync(string path, CancellationToken cancellationToken)
+    {
+        var segments = path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        string? parentId = null;
+        var currentPath = "";
+        foreach (var segment in segments)
+        {
+            currentPath += $"/{segment}";
+
+            using var lookupResponse = await SendRawAsync(
+                HttpMethod.Get, $"admin/realms/{_options.Realm}/group-by-path{currentPath}", body: null, cancellationToken);
+
+            if (lookupResponse.StatusCode != System.Net.HttpStatusCode.NotFound)
+            {
+                lookupResponse.EnsureSuccessStatusCode();
+                var existing = await lookupResponse.Content.ReadFromJsonAsync<GroupRepresentation>(cancellationToken: cancellationToken);
+                parentId = existing!.Id;
+                continue;
+            }
+
+            var createPath = parentId is null
+                ? $"admin/realms/{_options.Realm}/groups"
+                : $"admin/realms/{_options.Realm}/groups/{parentId}/children";
+
+            using var response = await SendRawAsync(
+                HttpMethod.Post, createPath, new GroupRepresentation { Name = segment }, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            parentId = response.Headers.Location!.Segments[^1];
+        }
+
+        return parentId!;
     }
 
     public async Task DeleteGroupAsync(string groupId, CancellationToken cancellationToken = default)

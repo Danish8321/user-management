@@ -1,3 +1,6 @@
+using UserManagement.Api.Auth;
+using UserManagement.Infrastructure.Keycloak;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -5,6 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+builder.Services.Configure<KeycloakOptions>(builder.Configuration.GetSection(KeycloakOptions.SectionName));
+builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>();
+builder.Services.AddScoped<ActingUserAccessor>();
+builder.Services.AddScoped<IActingUserAccessor>(sp => sp.GetRequiredService<ActingUserAccessor>());
 
 var app = builder.Build();
 
@@ -16,8 +24,15 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Stub caller-identity middleware: reads trusted X-Role/X-Client-Id headers into IActingUserAccessor.
+// Replace with real Keycloak JWT bearer auth in a follow-up task.
+app.UseMiddleware<ActingUserMiddleware>();
+
 app.UseAuthorization();
 
 app.MapControllers();
 
 app.Run();
+
+/// <summary>Entry point partial, exposed so <c>WebApplicationFactory&lt;Program&gt;</c> can host it in tests.</summary>
+public partial class Program;

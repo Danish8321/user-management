@@ -1,0 +1,139 @@
+using Microsoft.AspNetCore.Mvc;
+using UserManagement.Api.Auth;
+using UserManagement.Api.Dtos;
+using UserManagement.Domain.Groups;
+using UserManagement.Infrastructure.Keycloak;
+
+namespace UserManagement.Api.Controllers;
+
+[ApiController]
+[Route("apps/{appClientId}/groups")]
+public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAdminClient keycloak) : ControllerBase
+{
+    [HttpPost]
+    public async Task<ActionResult<GroupResponse>> Create(
+        string appClientId, [FromBody] CreateGroupRequest request, CancellationToken cancellationToken)
+    {
+        var scope = request.ClientId is null ? GroupScope.Global() : GroupScope.ForClient(request.ClientId);
+
+        try
+        {
+            GroupService.EnsureCanManageGroupDefinition(actingUser.Current.Role, actingUser.Current.ClientId, scope);
+        }
+        catch (GroupAccessDeniedException ex)
+        {
+            return Denied(ex.Message);
+        }
+
+        var parentPath = scope.Kind == GroupScopeKind.Global ? "/global" : $"/clients/{scope.ClientId}";
+        var created = await keycloak.CreateGroupAsync(request.Name, parentPath, cancellationToken);
+
+        return Ok(new GroupResponse(created.Id, created.Name, created.Path));
+    }
+
+    [HttpDelete("{groupId}")]
+    public async Task<ActionResult> Delete(
+        string appClientId, string groupId, [FromQuery] string path, CancellationToken cancellationToken)
+    {
+        var scope = GroupScope.FromPath(path);
+
+        try
+        {
+            GroupService.EnsureCanManageGroupDefinition(actingUser.Current.Role, actingUser.Current.ClientId, scope);
+        }
+        catch (GroupAccessDeniedException ex)
+        {
+            return Denied(ex.Message);
+        }
+
+        await keycloak.DeleteGroupAsync(groupId, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPut("{groupId}/features")]
+    public async Task<ActionResult> AssignFeatures(
+        string appClientId, string groupId, [FromQuery] string path, [FromBody] AssignFeaturesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scope = GroupScope.FromPath(path);
+
+        try
+        {
+            GroupService.EnsureCanManageGroupDefinition(actingUser.Current.Role, actingUser.Current.ClientId, scope);
+        }
+        catch (GroupAccessDeniedException ex)
+        {
+            return Denied(ex.Message);
+        }
+
+        await keycloak.AssignClientRolesToGroupAsync(groupId, appClientId, request.Features, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{groupId}/members")]
+    public async Task<ActionResult> AddMember(
+        string groupId, [FromQuery] string path, [FromBody] AddMemberRequest request, CancellationToken cancellationToken)
+    {
+        var scope = GroupScope.FromPath(path);
+
+        try
+        {
+            GroupService.EnsureCanManageMembership(actingUser.Current.Role, actingUser.Current.ClientId, scope, request.ClientId);
+        }
+        catch (GroupAccessDeniedException ex)
+        {
+            return Denied(ex.Message);
+        }
+
+        await keycloak.AddUserToGroupAsync(request.UserId, groupId, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("{groupId}/members/{userId}")]
+    public async Task<ActionResult> RemoveMember(
+        string groupId, string userId, [FromQuery] string path, [FromQuery] string userClientId, CancellationToken cancellationToken)
+    {
+        var scope = GroupScope.FromPath(path);
+
+        try
+        {
+            GroupService.EnsureCanManageMembership(actingUser.Current.Role, actingUser.Current.ClientId, scope, userClientId);
+        }
+        catch (GroupAccessDeniedException ex)
+        {
+            return Denied(ex.Message);
+        }
+
+        await keycloak.RemoveUserFromGroupAsync(userId, groupId, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{groupId}/members:bulk")]
+    public async Task<ActionResult> BulkAddMembers(
+        string groupId, [FromQuery] string path, [FromBody] BulkAddMembersRequest request, CancellationToken cancellationToken)
+    {
+        var scope = GroupScope.FromPath(path);
+
+        foreach (var member in request.Members)
+        {
+            try
+            {
+                GroupService.EnsureCanManageMembership(actingUser.Current.Role, actingUser.Current.ClientId, scope, member.ClientId);
+            }
+            catch (GroupAccessDeniedException ex)
+            {
+                return Denied(ex.Message);
+            }
+        }
+
+        foreach (var member in request.Members)
+        {
+            await keycloak.AddUserToGroupAsync(member.UserId, groupId, cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>ASP.NET's default 403 challenge needs an auth handler; a plain 403 with a body is enough for this stub-auth slice.</summary>
+    private ActionResult Denied(string reason) => StatusCode(StatusCodes.Status403Forbidden, new { reason });
+}

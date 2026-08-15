@@ -31,7 +31,7 @@ public sealed class KeycloakAdminClientTests(KeycloakContainerFixture fixture) :
     [Fact]
     public async Task CreateGroupAsync_then_DeleteGroupAsync_round_trips()
     {
-        var created = await fixture.Client.CreateGroupAsync("temp-group", Ct);
+        var created = await fixture.Client.CreateGroupAsync("temp-group", cancellationToken: Ct);
         Assert.Equal("temp-group", created.Name);
 
         await fixture.Client.AssignClientRolesToGroupAsync(created.Id, "clm-app", ["feature-a"], Ct);
@@ -45,9 +45,20 @@ public sealed class KeycloakAdminClientTests(KeycloakContainerFixture fixture) :
     }
 
     [Fact]
+    public async Task CreateGroupAsync_creates_missing_parent_path_and_nests_group_under_it()
+    {
+        var created = await fixture.Client.CreateGroupAsync("nested-group", "/clients/acme", Ct);
+
+        Assert.Equal("nested-group", created.Name);
+        Assert.Equal("/clients/acme/nested-group", created.Path);
+
+        await fixture.Client.DeleteGroupAsync(created.Id, Ct);
+    }
+
+    [Fact]
     public async Task AssignClientRolesToGroupAsync_replaces_the_role_set()
     {
-        var group = await fixture.Client.CreateGroupAsync("assign-target", Ct);
+        var group = await fixture.Client.CreateGroupAsync("assign-target", cancellationToken: Ct);
 
         await fixture.Client.AssignClientRolesToGroupAsync(group.Id, "clm-app", ["feature-a", "feature-b"], Ct);
         await fixture.Client.AssignClientRolesToGroupAsync(group.Id, "clm-app", ["feature-b"], Ct);
