@@ -37,10 +37,11 @@ Files: `src/UserManagement.Domain/Groups/{BaseRole,GroupScope,GroupService,Group
 Change: `GroupScope` (Global vs Client), path convention (`/global/{name}` vs `/clients/{clientId}/{name}`), round-trips via `ToPath`/`FromPath`; `GroupService` pure decision logic (no I/O): `EnsureCanManageGroupDefinition` (Client Admin restricted to own client, Global is Operation-Admin-only), `EnsureCanManageMembership` (Client Admin may also manage Global-group membership for their own client's users), `EnsureSingleAppScope` (group locked to one consuming app once feature roles assigned).
 Verify: `dotnet test UserManagement.slnx` — **21/21 passed** (14 GroupServiceTests + 6 KeycloakAdminClientTests + 1 placeholder). `cd client && npm ci && npm run lint && npm test` — lint clean, **1/1 passed**. Task 3 done and verified 2026-08-15.
 
-### 4. Group CRUD + membership API endpoints
-Files: `src/UserManagement.Api/Controllers/GroupsController.cs`, `src/UserManagement.Api/Dtos/GroupDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/GroupsControllerTests.cs`.
-Change: `POST /apps/{appClientId}/groups`, `DELETE /apps/{appClientId}/groups/{groupId}`, `PUT /apps/{appClientId}/groups/{groupId}/features`, `POST /apps/{appClientId}/groups/{groupId}/members`, `DELETE /apps/{appClientId}/groups/{groupId}/members/{userId}`, `POST /apps/{appClientId}/groups/{groupId}/members:bulk`. Wraps `GroupService` + `IKeycloakAdminClient`.
-Verify: `dotnet test --filter GroupsControllerTests` — 2xx on valid admin action, 403 on Client Admin cross-client/global attempt, 404 on unknown app/group.
+### 4. Group CRUD + membership API endpoints — DONE
+Files: `src/UserManagement.Api/Controllers/GroupsController.cs`, `src/UserManagement.Api/Dtos/GroupDtos.cs`, `src/UserManagement.Api/Auth/{ActingUser,ActingUserAccessor,IActingUserAccessor,ActingUserMiddleware}.cs`, `tests/UserManagement.Api.Tests/Controllers/{GroupsControllerTests,GroupsApiFactory,FakeKeycloakAdminClient}.cs`.
+Change: `POST /apps/{appClientId}/groups`, `DELETE /apps/{appClientId}/groups/{groupId}?path=`, `PUT /apps/{appClientId}/groups/{groupId}/features?path=`, `POST/{groupId}/members?path=`, `DELETE/{groupId}/members/{userId}?path=&userClientId=`, `POST/{groupId}/members:bulk?path=`. Wraps `GroupService` + `IKeycloakAdminClient`. Caller identity via stub `ActingUserMiddleware` reading `X-Role`/`X-Client-Id` headers (real Keycloak JWT bearer auth deferred — user decision). `IKeycloakAdminClient.CreateGroupAsync` extended with optional `parentPath`, walking/creating the `/global` or `/clients/{id}` ancestor chain (`EnsureGroupPathAsync`).
+Note: delete/features/members endpoints take the group's scope `path` as a query param (client already holds it from list/create) rather than reading it back from Keycloak — no group-by-id read method exists yet; acceptable for this slice, revisit if a dedicated GET endpoint is added later. Single-app isolation (`EnsureSingleAppScope`) not yet wired into the features endpoint — needs a way to read a group's already-assigned app, deferred.
+Verify: `dotnet test --filter GroupsControllerTests` — **14/14 passed** (HTTP tests via `WebApplicationFactory<Program>` + `FakeKeycloakAdminClient`, per user decision — real Keycloak already covered at task 2's seam). Full `bash .claude/scripts/check.sh` — dotnet build 0/0, dotnet test **36/36 passed**, client lint clean, client test 1/1 passed. Task 4 done and verified 2026-08-15.
 
 ### 5. Effective-roles read endpoint (isolated per calling app)
 Files: `src/UserManagement.Api/Controllers/EffectiveRolesController.cs`, `tests/UserManagement.Api.Tests/Controllers/EffectiveRolesControllerTests.cs`.
@@ -71,7 +72,7 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 - [x] 1. Scaffold
 - [x] 2. Keycloak client
 - [x] 3. Group domain rules
-- [ ] 4. Group CRUD API
+- [x] 4. Group CRUD API
 - [ ] 5. Effective-roles endpoint
 - [ ] 6. Audit log
 - [ ] 7. Angular group list/create/delete
