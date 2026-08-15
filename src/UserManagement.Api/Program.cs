@@ -1,4 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using UserManagement.Api.Auth;
+using UserManagement.Domain.Audit;
+using UserManagement.Infrastructure.Audit;
 using UserManagement.Infrastructure.Keycloak;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +16,12 @@ builder.Services.Configure<KeycloakOptions>(builder.Configuration.GetSection(Key
 builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>();
 builder.Services.AddScoped<ActingUserAccessor>();
 builder.Services.AddScoped<IActingUserAccessor>(sp => sp.GetRequiredService<ActingUserAccessor>());
+
+builder.Services.AddDbContext<AuditDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("AuditDb")
+        ?? Environment.GetEnvironmentVariable("AUDIT_DB_CONNECTION")
+        ?? throw new InvalidOperationException("No audit DB connection string configured (ConnectionStrings:AuditDb or AUDIT_DB_CONNECTION).")));
+builder.Services.AddScoped<IAuditLogger, EfAuditLogger>();
 
 var app = builder.Build();
 

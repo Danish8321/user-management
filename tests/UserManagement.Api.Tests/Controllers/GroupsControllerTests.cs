@@ -38,6 +38,17 @@ public sealed class GroupsControllerTests : IClassFixture<GroupsApiFactory>
     }
 
     [Fact]
+    public async Task OperationAdmin_creating_a_group_appends_an_audit_event()
+    {
+        var client = ClientAs("OperationAdmin");
+
+        await client.PostAsJsonAsync("apps/clm-app/groups", new CreateGroupRequest("audited-group", ClientId: null), Ct);
+
+        var logged = Assert.Single(_factory.Audit.LoggedEvents, e => e.Action == "CreateGroup" && e.After != null && e.After.Contains("audited-group"));
+        Assert.StartsWith("OperationAdmin", logged.Actor);
+    }
+
+    [Fact]
     public async Task ClientAdmin_cannot_create_a_Global_group()
     {
         var client = ClientAs("ClientAdmin", "acme");

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using UserManagement.Api.Auth;
 using UserManagement.Api.Dtos;
+using UserManagement.Domain.Audit;
 using UserManagement.Domain.Groups;
 using UserManagement.Infrastructure.Keycloak;
 
@@ -8,7 +10,7 @@ namespace UserManagement.Api.Controllers;
 
 [ApiController]
 [Route("apps/{appClientId}/groups")]
-public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAdminClient keycloak) : ControllerBase
+public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAdminClient keycloak, IAuditLogger audit) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<GroupResponse>> Create(
@@ -27,6 +29,8 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
 
         var parentPath = scope.Kind == GroupScopeKind.Global ? "/global" : $"/clients/{scope.ClientId}";
         var created = await keycloak.CreateGroupAsync(request.Name, parentPath, cancellationToken);
+
+        await LogAsync("CreateGroup", created.Id, after: created, cancellationToken: cancellationToken);
 
         return Ok(new GroupResponse(created.Id, created.Name, created.Path));
     }
@@ -47,6 +51,8 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
         }
 
         await keycloak.DeleteGroupAsync(groupId, cancellationToken);
+        await LogAsync("DeleteGroup", groupId, before: new { path }, cancellationToken: cancellationToken);
+
         return NoContent();
     }
 
@@ -67,6 +73,8 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
         }
 
         await keycloak.AssignClientRolesToGroupAsync(groupId, appClientId, request.Features, cancellationToken);
+        await LogAsync("AssignFeatures", groupId, after: request, cancellationToken: cancellationToken);
+
         return NoContent();
     }
 
@@ -86,6 +94,8 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
         }
 
         await keycloak.AddUserToGroupAsync(request.UserId, groupId, cancellationToken);
+        await LogAsync("AddMember", groupId, after: request, cancellationToken: cancellationToken);
+
         return NoContent();
     }
 
@@ -105,6 +115,8 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
         }
 
         await keycloak.RemoveUserFromGroupAsync(userId, groupId, cancellationToken);
+        await LogAsync("RemoveMember", groupId, before: new { userId, userClientId }, cancellationToken: cancellationToken);
+
         return NoContent();
     }
 
@@ -131,9 +143,23 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
             await keycloak.AddUserToGroupAsync(member.UserId, groupId, cancellationToken);
         }
 
+        await LogAsync("BulkAddMembers", groupId, after: request, cancellationToken: cancellationToken);
+
         return NoContent();
     }
 
     /// <summary>ASP.NET's default 403 challenge needs an auth handler; a plain 403 with a body is enough for this stub-auth slice.</summary>
     private ActionResult Denied(string reason) => StatusCode(StatusCodes.Status403Forbidden, new { reason });
+
+    private Task LogAsync(string action, string target, object? before = null, object? after = null, CancellationToken cancellationToken = default)
+        => audit.LogAsync(new AuditEvent
+        {
+            Actor = $"{actingUser.Current.Role}:{actingUser.Current.ClientId ?? "-"}",
+            Target = target,
+            Action = action,
+            Before = before is null ? null : JsonSerializer.Serialize(before),
+            After = after is null ? null : JsonSerializer.Serialize(after),
+            Timestamp = DateTimeOffset.UtcNow,
+            ClientId = actingUser.Current.ClientId,
+        }, cancellationToken);
 }
