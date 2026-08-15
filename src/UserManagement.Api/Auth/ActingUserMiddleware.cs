@@ -13,6 +13,14 @@ public sealed class ActingUserMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, ActingUserAccessor accessor)
     {
+        // Dev-only OpenAPI document: no caller identity to check, and it's how the client's
+        // type generator (openapi-typescript) reads the contract - never gate it.
+        if (context.Request.Path.StartsWithSegments("/openapi"))
+        {
+            await next(context);
+            return;
+        }
+
         var clientId = context.Request.Headers.TryGetValue("X-Client-Id", out var clientIdHeader)
             ? clientIdHeader.ToString()
             : null;
