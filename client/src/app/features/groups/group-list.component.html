@@ -12,8 +12,14 @@
       <li>
         <span>{{ group.name }}</span>
         <span class="path">{{ group.path }}</span>
+        <button type="button" (click)="toggleMembers(group)">Members</button>
         <button type="button" (click)="deleteGroup(group)">Delete</button>
       </li>
+      @if (selectedGroup()?.id === group.id) {
+        <li>
+          <app-group-members [appClientId]="appClientId()" [groupId]="group.id" [path]="group.path" />
+        </li>
+      }
     } @empty {
       @if (!isLoading()) {
         <li class="empty">No groups yet.</li>

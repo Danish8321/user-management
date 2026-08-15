@@ -33,4 +33,36 @@ describe('GroupsService', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
   });
+
+  it('adds a member to a group', () => {
+    service.addMember('clm-app', 'g1', '/global/team-a', { userId: 'u1', clientId: 'acme' }).subscribe();
+
+    const req = httpMock.expectOne('/apps/clm-app/groups/g1/members?path=/global/team-a');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ userId: 'u1', clientId: 'acme' });
+    req.flush(null);
+  });
+
+  it('removes a member from a group', () => {
+    service.removeMember('clm-app', 'g1', 'u1', '/global/team-a', 'acme').subscribe();
+
+    const req = httpMock.expectOne(
+      '/apps/clm-app/groups/g1/members/u1?path=/global/team-a&userClientId=acme',
+    );
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
+
+  it('bulk-adds members to a group', () => {
+    const members = [
+      { userId: 'u1', clientId: 'acme' },
+      { userId: 'u2', clientId: 'acme' },
+    ];
+    service.bulkAddMembers('clm-app', 'g1', '/global/team-a', members).subscribe();
+
+    const req = httpMock.expectOne('/apps/clm-app/groups/g1/members:bulk?path=/global/team-a');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ members });
+    req.flush(null);
+  });
 });

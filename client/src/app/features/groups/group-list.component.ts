@@ -1,16 +1,23 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormField, FormRoot, form, required } from '@angular/forms/signals';
+import { GroupMembersComponent } from './group-members.component';
 import { GroupResponse, GroupsService } from './groups.service';
 
 @Component({
   selector: 'app-group-list',
-  imports: [FormField, FormRoot],
+  imports: [FormField, FormRoot, GroupMembersComponent],
   templateUrl: './group-list.component.html',
   styleUrl: './group-list.component.scss',
 })
 export class GroupListComponent {
   private readonly groupsService = inject(GroupsService);
+
+  readonly selectedGroup = signal<GroupResponse | null>(null);
+
+  toggleMembers(group: GroupResponse) {
+    this.selectedGroup.set(this.selectedGroup()?.id === group.id ? null : group);
+  }
 
   readonly appClientId = input.required<string>();
   /** Client Admin may not create Global-scoped groups (enforced server-side too; this is UX-only). */

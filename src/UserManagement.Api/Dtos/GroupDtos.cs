@@ -5,6 +5,8 @@ public sealed record CreateGroupRequest(string Name, string? ClientId);
 
 public sealed record GroupResponse(string Id, string Name, string Path);
 
+public sealed record GroupMemberResponse(string UserId, string Username);
+
 /// <summary>Request body for replacing a group's feature (client-role) set for the calling app.</summary>
 public sealed record AssignFeaturesRequest(IReadOnlyCollection<string> Features);
 

@@ -173,6 +173,15 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task<IReadOnlyList<KeycloakGroupMember>> GetGroupMembersAsync(string groupId, CancellationToken cancellationToken = default)
+    {
+        var members = await SendAsync<List<UserRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/groups/{groupId}/members", cancellationToken: cancellationToken)
+            ?? [];
+
+        return [.. members.Select(m => new KeycloakGroupMember(m.Id!, m.Username!))];
+    }
+
     public async Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(
         string appClientId, string userId, CancellationToken cancellationToken = default)
     {
@@ -334,5 +343,11 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
     {
         public string? Id { get; init; }
         public required string Name { get; init; }
+    }
+
+    private sealed class UserRepresentation
+    {
+        public string? Id { get; init; }
+        public string? Username { get; init; }
     }
 }

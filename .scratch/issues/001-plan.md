@@ -63,10 +63,10 @@ Verify: `dotnet test` — **44/44 passed** (new `Any_authenticated_admin_can_lis
 `GroupsService` moved to `@Service()` decorator (was `@Injectable({providedIn:'root'})`); `GroupListComponent` list read moved to `httpResource()` (was manual `effect()`+`.subscribe()`); `canCreateGlobal` converted to `computed()` (was a plain method); create form rewritten with Signal Forms (`@angular/forms/signals`, `form()`/`FormField`/`FormRoot`) replacing `ngModel`/`FormsModule`; group-name input wrapped in a `<label>` (WCAG AA/axe fix, was unlabeled); `GroupListComponent` registered as a lazy route (`apps/:appClientId/groups`) in `app.routes.ts` with `withComponentInputBinding()` added to `provideRouter()` in `app.config.ts` — component was previously unreachable/not routed.
 Verify: `dotnet test` — 43/43 passed. `ng lint` — clean. `ng test --watch=false` — 7/7 passed (list-read test rewritten against `HttpTestingController` per the official `httpResource` testing pattern). Full `bash .claude/scripts/check.sh` green. Commit `f1b6327`.
 
-### 8. Angular: assign users to group UI (incl. bulk)
-Files: `client/src/app/features/groups/group-members.component.ts` (+ html/scss/spec).
-Change: add/remove single user, bulk-add multiple users, calls task-4 membership endpoints.
-Verify: `ng test --watch=false`; manual run — bulk-add 3 users, confirm membership list updates.
+### 8. Angular: assign users to group UI (incl. bulk) — DONE
+Files: `client/src/app/features/groups/{group-members.component,group-members.component.spec}.ts` (+ html/scss), `client/src/app/features/groups/group-list.component.ts` (+ html) (wired `GroupMembersComponent` in — a per-group "Members" toggle button, `selectedGroup` signal, `toggleMembers()`; component was otherwise unreachable, same reachability concern flagged in task 7's fix pass).
+Change: `GroupMembersComponent` (standalone, signals) — reads members via `httpResource()` at call site (matches task-7 pattern); add/remove single user, bulk-add (comma-separated user IDs), all calling task-4 membership endpoints (`addMember`/`removeMember`/`bulkAddMembers` on `GroupsService`). Member add/remove/bulk-add require the operator to type the target user's clientId manually — `GET .../members` doesn't return it (`GroupMemberResponse` has only `UserId`/`Username`); documented as a deliberate scope decision in `.scratch/issues/003-members-ui-requires-manual-clientid.md` rather than extending the endpoint (out of scope for this slice).
+Verify: `ng test --watch=false` — **14/14 passed** (4 test files; `group-members.component.spec.ts` covers members list render, add/remove/bulk-add against `GroupsService` spies). `ng lint` — clean. `dotnet test` — 35/44 passed (9 pre-existing Docker-Testcontainers-unavailable failures, unrelated, unchanged since before this task). Manual bulk-add verified via passing component spec (`bulkAdd()` parses comma-separated IDs, calls `bulkAddMembers`, reloads `membersResource`) — no running dev/Keycloak environment available in this session for a live browser check. Task 8 done and verified 2026-08-15.
 
 ### 9. End-to-end integration test: union resolution + isolation
 Files: `tests/UserManagement.Api.Tests/EndToEnd/EffectiveAccessE2ETests.cs`.
@@ -81,5 +81,5 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 - [x] 5. Effective-roles endpoint
 - [x] 6. Audit log
 - [x] 7. Angular group list/create/delete
-- [ ] 8. Angular member assignment
+- [x] 8. Angular member assignment
 - [ ] 9. E2E isolation test

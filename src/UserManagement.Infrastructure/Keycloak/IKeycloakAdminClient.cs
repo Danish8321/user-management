@@ -27,6 +27,9 @@ public interface IKeycloakAdminClient
 
     Task RemoveUserFromGroupAsync(string userId, string groupId, CancellationToken cancellationToken = default);
 
+    /// <summary>Users currently in the group.</summary>
+    Task<IReadOnlyList<KeycloakGroupMember>> GetGroupMembersAsync(string groupId, CancellationToken cancellationToken = default);
+
     /// <summary>Union of <paramref name="appClientId"/> client-roles the user holds directly or via any group membership.</summary>
     Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(string appClientId, string userId, CancellationToken cancellationToken = default);
 }

@@ -37,6 +37,19 @@ public sealed class GroupsControllerTests : IClassFixture<GroupsApiFactory>
     }
 
     [Fact]
+    public async Task Any_authenticated_admin_can_list_members_of_a_group()
+    {
+        _factory.Keycloak.Members["group-1"] = [new("user-1", "alice")];
+        var client = ClientAs("OperationAdmin");
+
+        var response = await client.GetAsync("apps/clm-app/groups/group-1/members", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<List<GroupMemberResponse>>(Ct);
+        Assert.Equal("alice", Assert.Single(body!).Username);
+    }
+
+    [Fact]
     public async Task OperationAdmin_can_create_a_Global_group()
     {
         var client = ClientAs("OperationAdmin");

@@ -1,0 +1,66 @@
+<section class="group-members">
+  <h3>Members</h3>
+
+  @if (isLoading()) {
+    <p>Loading members...</p>
+  } @else if (loadError()) {
+    <p class="error" role="alert">Could not load members.</p>
+  }
+
+  <ul>
+    @for (member of members(); track member.userId) {
+      <li>
+        <span>{{ member.username }}</span>
+        <button type="button" (click)="removeMember(member)">Remove</button>
+      </li>
+    } @empty {
+      @if (!isLoading()) {
+        <li class="empty">No members yet.</li>
+      }
+    }
+  </ul>
+
+  <form (submit)="$event.preventDefault(); addMember()">
+    <label>
+      User ID
+      <input
+        [value]="addMemberModel().userId"
+        (input)="addMemberModel.set({ userId: $any($event.target).value, clientId: addMemberModel().clientId })"
+      />
+    </label>
+    <label>
+      Client ID
+      <input
+        [value]="addMemberModel().clientId"
+        (input)="addMemberModel.set({ userId: addMemberModel().userId, clientId: $any($event.target).value })"
+      />
+    </label>
+    <button type="submit">Add member</button>
+  </form>
+
+  <label>
+    Removing user's client ID
+    <input
+      [value]="removeMemberClientId()"
+      (input)="removeMemberClientId.set($any($event.target).value)"
+    />
+  </label>
+
+  <form (submit)="$event.preventDefault(); bulkAdd()">
+    <label>
+      User IDs (comma-separated)
+      <input
+        [value]="bulkAddModel().userIds"
+        (input)="bulkAddModel.set({ userIds: $any($event.target).value, clientId: bulkAddModel().clientId })"
+      />
+    </label>
+    <label>
+      Client ID
+      <input
+        [value]="bulkAddModel().clientId"
+        (input)="bulkAddModel.set({ userIds: bulkAddModel().userIds, clientId: $any($event.target).value })"
+      />
+    </label>
+    <button type="submit">Bulk add</button>
+  </form>
+</section>

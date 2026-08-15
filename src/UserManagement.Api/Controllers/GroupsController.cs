@@ -85,6 +85,14 @@ public sealed class GroupsController(IActingUserAccessor actingUser, IKeycloakAd
         return NoContent();
     }
 
+    [HttpGet("{groupId}/members")]
+    public async Task<ActionResult<IReadOnlyList<GroupMemberResponse>>> ListMembers(
+        string appClientId, string groupId, CancellationToken cancellationToken)
+    {
+        var members = await keycloak.GetGroupMembersAsync(groupId, cancellationToken);
+        return Ok(members.Select(m => new GroupMemberResponse(m.UserId, m.Username)).ToList());
+    }
+
     [HttpPost("{groupId}/members")]
     public async Task<ActionResult> AddMember(
         string groupId, [FromQuery] string path, [FromBody] AddMemberRequest request, CancellationToken cancellationToken)

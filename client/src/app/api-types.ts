@@ -51,7 +51,30 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    appClientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GroupResponse"][];
+                        "application/json": components["schemas"]["GroupResponse"][];
+                        "text/json": components["schemas"]["GroupResponse"][];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -178,7 +201,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    appClientId: string;
+                    groupId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["GroupMemberResponse"][];
+                        "application/json": components["schemas"]["GroupMemberResponse"][];
+                        "text/json": components["schemas"]["GroupMemberResponse"][];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -316,6 +363,10 @@ export interface components {
         CreateGroupRequest: {
             name: string;
             clientId: null | string;
+        };
+        GroupMemberResponse: {
+            userId: string;
+            username: string;
         };
         GroupResponse: {
             id: string;

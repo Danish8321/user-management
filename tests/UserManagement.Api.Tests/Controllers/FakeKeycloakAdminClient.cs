@@ -13,6 +13,9 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// <summary>Keyed appClientId -> canned result for GetGroupsAsync.</summary>
     public Dictionary<string, IReadOnlyList<KeycloakGroup>> Groups { get; } = [];
 
+    /// <summary>Keyed groupId -> canned result for GetGroupMembersAsync.</summary>
+    public Dictionary<string, IReadOnlyList<KeycloakGroupMember>> Members { get; } = [];
+
     public Task<IReadOnlyList<KeycloakGroup>> GetGroupsAsync(string appClientId, CancellationToken cancellationToken = default)
         => Task.FromResult(Groups.TryGetValue(appClientId, out var groups) ? groups : []);
 
@@ -34,6 +37,9 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
     public Task RemoveUserFromGroupAsync(string userId, string groupId, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public Task<IReadOnlyList<KeycloakGroupMember>> GetGroupMembersAsync(string groupId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Members.TryGetValue(groupId, out var members) ? members : []);
 
     public Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(string appClientId, string userId, CancellationToken cancellationToken = default)
         => Task.FromResult(EffectiveRoles.TryGetValue($"{appClientId}:{userId}", out var roles) ? roles : []);
