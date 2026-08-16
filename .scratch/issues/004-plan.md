@@ -1,0 +1,61 @@
+---
+issue: 001-feature-access-control-groups-roles
+scope: Custom roles slice (follow-up to 001-plan.md's Groups slice; stories 21-26)
+status: in-progress
+---
+
+# Plan: Custom roles feature slice (Keycloak-backed)
+
+Second slice on top of the Groups slice (`001-plan.md`, done): individually-assigned, single-app-scoped composite roles beneath a user's fixed base role, carrying this admin app's own permissions and/or one consuming app's feature client-roles. Same scoping/isolation pattern as groups (Global = Operation-Admin-only, Client-scoped = Client Admin for their own client), plus a base-role-escalation guard groups don't need.
+
+## Tasks
+
+### 1. Custom-role domain rules + scope enforcement — DONE
+Files: `src/UserManagement.Domain/Roles/{CustomRoleScope,CustomRoleService,CustomRoleAccessDeniedException,BaseRoleEscalationException}.cs`, `tests/UserManagement.Api.Tests/Roles/CustomRoleServiceTests.cs`.
+Change: `CustomRoleScope` (Global vs Client — no path round-trip like `GroupScope`, since Keycloak roles aren't tree-structured; scope is a value object here, carried as a role attribute at the infra layer in task 2/3). `CustomRoleService`: `EnsureCanManageRoleDefinition` (mirrors `EnsureCanManageGroupDefinition`), `EnsureCanAssignRole` (unlike group membership, no Global-carve-out — a custom role's own scope IS the assignment scope, so Client Admin can never assign an org-wide role even to their own users), `EnsureNoBaseRoleEscalation` (caller supplies the assignee's allowed-permissions ceiling rather than the service owning a hardcoded permission catalog — same reasoning as `EnsureSingleAppScope` taking scope values instead of a lookup). Reuses `UserManagement.Domain.Groups.BaseRole` rather than duplicating it (it's the same 3-role concept, not group-specific despite its current namespace).
+Verify: `dotnet test --filter CustomRoleServiceTests` — **12/12 passed**. Full `dotnet test` — **60/60 passed**, no regression. Task 1 done and verified 2026-08-16.
+
+### 2. Keycloak Admin client: composite-role + user-role-assignment support
+Files: `src/UserManagement.Infrastructure/Keycloak/{IKeycloakAdminClient,KeycloakAdminClient}.cs` (extend), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs` (extend).
+Change: `CreateCompositeRoleAsync(name, attributes)`, `AssignClientRolesToRoleAsync(roleId, appClientId, roleNames)` (diff+replace, same pattern as `AssignClientRolesToGroupAsync`), `DeleteRoleAsync(roleId)`, `AssignRoleToUserAsync(userId, roleId)`, `RemoveRoleFromUserAsync(userId, roleId)`, `GetUserRolesAsync(userId)`.
+Verify: `dotnet test --filter KeycloakAdminClientTests` green against real Testcontainers Keycloak.
+
+### 3. Custom-role CRUD + assignment API
+Files: `src/UserManagement.Api/Controllers/CustomRolesController.cs`, `src/UserManagement.Api/Dtos/CustomRoleDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesControllerTests.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesApiFactory.cs`.
+Change: `[Route("apps/{appClientId}/custom-roles")]` — list/create/delete role definitions, `PUT {roleId}/permissions` (this-app permission client-roles, replaces `AssignFeaturesRequest`'s Keycloak-client target), `POST {roleId}/assignments`/`DELETE {roleId}/assignments/{userId}` for per-user assign/unassign. Same `Denied()`/audit-log pattern as `GroupsController`; audit action names `CreateCustomRole`/`DeleteCustomRole`/`AssignPermissions`/`AssignRole`/`UnassignRole`.
+Verify: `dotnet test --filter CustomRolesControllerTests` green (fakes, same style as `GroupsControllerTests`).
+
+### 4. Union effective-roles across groups + custom roles
+Files: `src/UserManagement.Infrastructure/Keycloak/KeycloakAdminClient.cs` (`GetEffectiveClientRolesAsync`), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs`.
+Change: extend `GetEffectiveClientRolesAsync` to also resolve the user's directly-assigned composite roles' client-role mappings for `appClientId`, unioned with the existing group-derived set (story 24). `EffectiveRolesController`'s isolation check (caller-clientId == appClientId) needs no change — same seam covers both sources.
+Verify: `dotnet test --filter KeycloakAdminClientTests` green; existing `EffectiveAccessE2ETests` still green (regression).
+
+### 5. Combined effective-access view
+Files: `src/UserManagement.Api/Controllers/UserAccessController.cs`, `src/UserManagement.Api/Dtos/UserAccessDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/UserAccessControllerTests.cs`.
+Change: `GET apps/{appClientId}/users/{userId}/access` — returns groups the user belongs to (that grant this app's roles) + custom roles the user holds (that grant this app's roles) + the resulting effective client-role union, in one response (story 7, 26). Admin-only (`X-Role` required, unlike the client-service-only effective-roles endpoint).
+Verify: `dotnet test --filter UserAccessControllerTests` green.
+
+### 6. Angular: custom-role list/create/delete UI
+Files: `client/src/app/features/roles/{custom-role-list.component,custom-role-list.component.spec}.ts` (+html/scss), `client/src/app/features/roles/custom-roles.service.ts`.
+Change: mirrors `group-list.component` — `httpResource()` list, create form (Global toggle gated by `!isClientAdmin()`), delete. Generate client types from the task-3 OpenAPI contract in the same commit (seam discipline).
+Verify: `ng test --watch=false` green, `ng lint` clean.
+
+### 7. Angular: per-user role assignment UI
+Files: `client/src/app/features/roles/{user-role-assignment.component,user-role-assignment.component.spec}.ts` (+html/scss).
+Change: single assign/unassign per user (no bulk — out of scope per spec §Out of Scope). Requires manual clientId entry for the target user, same documented tradeoff as ticket 003 (members UI) unless task 5's combined view is wired in first to source it.
+Verify: `ng test --watch=false` green, `ng lint` clean.
+
+### 8. End-to-end integration test: combined union, escalation guard, isolation
+Files: `tests/UserManagement.Api.Tests/EndToEnd/CustomRoleAccessE2ETests.cs` (reuses `EndToEndFixture`).
+Change: full-stack test against real Keycloak + Postgres: (a) union of one group-derived role + one custom-role-derived role for the same app resolves correctly via effective-roles; (b) a custom role carrying admin-app permissions above the assignee's base role is rejected (escalation guard); (c) Client Admin cannot create an org-wide custom role or assign a role to another client's user; (d) cross-app isolation holds for custom-role-derived roles same as group-derived ones.
+Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test` green (no regression on plan-001's 48).
+
+## Progress
+- [x] 1. Custom-role domain rules
+- [ ] 2. Keycloak client: composite roles
+- [ ] 3. Custom-role CRUD + assignment API
+- [ ] 4. Union effective-roles (groups + custom roles)
+- [ ] 5. Combined effective-access view
+- [ ] 6. Angular custom-role list/create/delete
+- [ ] 7. Angular per-user role assignment
+- [ ] 8. E2E: union, escalation guard, isolation
