@@ -36,4 +36,27 @@ public sealed record CustomRoleScope
 
         return new CustomRoleScope(CustomRoleScopeKind.Client, clientId);
     }
+
+    /// <summary>"global" or "client:{clientId}" — stored as the role's "scope" attribute value.</summary>
+    public string ToAttributeValue() => Kind switch
+    {
+        CustomRoleScopeKind.Global => "global",
+        CustomRoleScopeKind.Client => $"client:{ClientId}",
+        _ => throw new InvalidOperationException($"Unknown custom role scope kind: {Kind}."),
+    };
+
+    public static CustomRoleScope FromAttributeValue(string value)
+    {
+        if (value == "global")
+        {
+            return Global();
+        }
+
+        if (value.StartsWith("client:", StringComparison.Ordinal))
+        {
+            return ForClient(value["client:".Length..]);
+        }
+
+        throw new ArgumentException($"Custom role scope attribute '{value}' doesn't follow the global/client:{{id}} convention.", nameof(value));
+    }
 }

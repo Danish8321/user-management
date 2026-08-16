@@ -306,6 +306,25 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
         return [.. roles.Select(r => new KeycloakRole(r.Id!, r.Name!))];
     }
 
+    public async Task<IReadOnlyList<KeycloakRole>> GetCustomRolesAsync(CancellationToken cancellationToken = default)
+    {
+        var roles = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles", cancellationToken: cancellationToken) ?? [];
+
+        return [.. roles
+            .Where(r => r.Attributes is { } attrs && attrs.ContainsKey("scope"))
+            .Select(r => new KeycloakRole(r.Id!, r.Name!, r.Attributes))];
+    }
+
+    public async Task<KeycloakRole> GetCustomRoleAsync(string roleId, CancellationToken cancellationToken = default)
+    {
+        var role = await SendAsync<RoleRepresentation>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}", cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException($"Role {roleId} not found.");
+
+        return new KeycloakRole(role.Id!, role.Name!, role.Attributes);
+    }
+
     private async Task<string> ResolveClientUuidAsync(string clientId, CancellationToken cancellationToken)
     {
         if (_clientIdCache.TryGetValue(clientId, out var cached))

@@ -20,10 +20,10 @@ Files: `src/UserManagement.Infrastructure/Keycloak/{IKeycloakAdminClient,Keycloa
 Change: custom roles modeled as Keycloak realm roles (`isComposite=true`, scope carried as a role `attributes` entry rather than a path, since roles aren't tree-structured like groups). `CreateCompositeRoleAsync(name, attributes)`, `DeleteRoleAsync(roleId)` (via `roles-by-id`), `AssignClientRolesToRoleAsync(roleId, appClientId, roleNames)` (diff+replace against `roles-by-id/{id}/composites/clients/{clientUuid}`, same pattern as `AssignClientRolesToGroupAsync`), `AssignRoleToUserAsync`/`RemoveRoleFromUserAsync` (realm role-mappings), `GetUserRolesAsync` (direct realm role-mappings — custom roles are individually assigned, no group-style Global carve-out).
 Verify: `dotnet test --filter KeycloakAdminClientTests` — **10/10 passed** (6 existing + 4 new) against real Testcontainers Keycloak. Full `dotnet test` — **63/63 passed**, no regression. Task 2 done and verified 2026-08-16.
 
-### 3. Custom-role CRUD + assignment API
-Files: `src/UserManagement.Api/Controllers/CustomRolesController.cs`, `src/UserManagement.Api/Dtos/CustomRoleDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesControllerTests.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesApiFactory.cs`.
-Change: `[Route("apps/{appClientId}/custom-roles")]` — list/create/delete role definitions, `PUT {roleId}/permissions` (this-app permission client-roles, replaces `AssignFeaturesRequest`'s Keycloak-client target), `POST {roleId}/assignments`/`DELETE {roleId}/assignments/{userId}` for per-user assign/unassign. Same `Denied()`/audit-log pattern as `GroupsController`; audit action names `CreateCustomRole`/`DeleteCustomRole`/`AssignPermissions`/`AssignRole`/`UnassignRole`.
-Verify: `dotnet test --filter CustomRolesControllerTests` green (fakes, same style as `GroupsControllerTests`).
+### 3. Custom-role CRUD + assignment API — DONE
+Files: `src/UserManagement.Api/Controllers/CustomRolesController.cs`, `src/UserManagement.Api/Dtos/CustomRoleDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesControllerTests.cs`, `src/UserManagement.Infrastructure/Keycloak/{IKeycloakAdminClient,KeycloakAdminClient,KeycloakRole}.cs` (extend — `GetCustomRolesAsync`/`GetCustomRoleAsync`), `tests/UserManagement.Api.Tests/Controllers/FakeKeycloakAdminClient.cs` (extend).
+Change: **route/design deviation from the original task text** — `[Route("custom-roles")]`, not app-scoped (a custom role's consuming-app feature grant is assigned *after* creation, not at creation like a group's path; per-app filtering is task 5's job). No separate "permissions" endpoint for this admin app's own permission client-roles — that needs a configured admin-app-client-id decision not yet made; deferred rather than guessed (see task 5 note). Endpoints: `GET/POST custom-roles`, `DELETE {roleId}`, `PUT {roleId}/apps/{appClientId}/features` (assigns one consuming app's client-roles, reuses task-2's `AssignClientRolesToRoleAsync`), `POST {roleId}/assignments`/`DELETE {roleId}/assignments/{userId}`. Scope is read from Keycloak (`GetCustomRoleAsync`'s attributes), not trusted from a client-supplied query param like groups' `path` — unlike a group's path (which IS the resource's real identity, self-verifying), a role's scope is metadata separate from its id, so trusting a caller-supplied value would let a forged scope bypass `EnsureCanManageRoleDefinition`/`EnsureCanAssignRole`.
+Verify: `dotnet test --filter CustomRolesControllerTests` — **8/8 passed** (fakes, same style as `GroupsControllerTests`). Full `dotnet test` — **73/73 passed**, no regression. Task 3 done and verified 2026-08-16.
 
 ### 4. Union effective-roles across groups + custom roles
 Files: `src/UserManagement.Infrastructure/Keycloak/KeycloakAdminClient.cs` (`GetEffectiveClientRolesAsync`), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs`.
@@ -53,7 +53,7 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 ## Progress
 - [x] 1. Custom-role domain rules
 - [x] 2. Keycloak client: composite roles
-- [ ] 3. Custom-role CRUD + assignment API
+- [x] 3. Custom-role CRUD + assignment API
 - [ ] 4. Union effective-roles (groups + custom roles)
 - [ ] 5. Combined effective-access view
 - [ ] 6. Angular custom-role list/create/delete

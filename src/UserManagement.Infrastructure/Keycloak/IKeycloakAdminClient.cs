@@ -47,4 +47,10 @@ public interface IKeycloakAdminClient
 
     /// <summary>The custom roles (realm roles) directly assigned to the user.</summary>
     Task<IReadOnlyList<KeycloakRole>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>All custom roles (realm roles carrying a "scope" attribute — excludes Keycloak's own built-in realm roles).</summary>
+    Task<IReadOnlyList<KeycloakRole>> GetCustomRolesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>A single custom role by id, including its scope attribute.</summary>
+    Task<KeycloakRole> GetCustomRoleAsync(string roleId, CancellationToken cancellationToken = default);
 }

@@ -113,4 +113,20 @@ public class CustomRoleServiceTests
             CustomRoleService.EnsureNoBaseRoleEscalation(
                 grantedAdminPermissions: ["manage-groups", "operate-billing"], allowedForAssigneeBaseRole: ["manage-groups"]));
     }
+
+    // -- scope attribute round-trip (Keycloak role attribute convention) --
+
+    [Fact]
+    public void Global_scope_round_trips_through_its_attribute_value()
+    {
+        var value = CustomRoleScope.Global().ToAttributeValue();
+        Assert.Equal(CustomRoleScope.Global(), CustomRoleScope.FromAttributeValue(value));
+    }
+
+    [Fact]
+    public void Client_scope_round_trips_through_its_attribute_value()
+    {
+        var value = CustomRoleScope.ForClient("acme").ToAttributeValue();
+        Assert.Equal(CustomRoleScope.ForClient("acme"), CustomRoleScope.FromAttributeValue(value));
+    }
 }

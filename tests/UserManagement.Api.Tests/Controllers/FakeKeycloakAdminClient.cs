@@ -53,11 +53,16 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         string name, IReadOnlyDictionary<string, IReadOnlyList<string>>? attributes = null, CancellationToken cancellationToken = default)
     {
         CreatedRoles.Add((name, attributes));
-        return Task.FromResult(new KeycloakRole(Guid.NewGuid().ToString(), name));
+        var role = new KeycloakRole(Guid.NewGuid().ToString(), name, attributes);
+        CustomRoles[role.Id] = role;
+        return Task.FromResult(role);
     }
 
     public Task DeleteRoleAsync(string roleId, CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
+    {
+        CustomRoles.Remove(roleId);
+        return Task.CompletedTask;
+    }
 
     public Task AssignClientRolesToRoleAsync(string roleId, string appClientId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
@@ -70,4 +75,15 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
     public Task<IReadOnlyList<KeycloakRole>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default)
         => Task.FromResult(UserRoles.TryGetValue(userId, out var roles) ? roles : []);
+
+    /// <summary>Keyed roleId -> canned KeycloakRole for GetCustomRoleAsync; also the backing store GetCustomRolesAsync lists.</summary>
+    public Dictionary<string, KeycloakRole> CustomRoles { get; } = [];
+
+    public Task<IReadOnlyList<KeycloakRole>> GetCustomRolesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<KeycloakRole>>([.. CustomRoles.Values]);
+
+    public Task<KeycloakRole> GetCustomRoleAsync(string roleId, CancellationToken cancellationToken = default)
+        => Task.FromResult(CustomRoles.TryGetValue(roleId, out var role)
+            ? role
+            : throw new InvalidOperationException($"Role {roleId} not found."));
 }
