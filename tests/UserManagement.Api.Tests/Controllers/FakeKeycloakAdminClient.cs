@@ -43,4 +43,31 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
     public Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(string appClientId, string userId, CancellationToken cancellationToken = default)
         => Task.FromResult(EffectiveRoles.TryGetValue($"{appClientId}:{userId}", out var roles) ? roles : []);
+
+    public List<(string Name, IReadOnlyDictionary<string, IReadOnlyList<string>>? Attributes)> CreatedRoles { get; } = [];
+
+    /// <summary>Keyed userId -> canned result for GetUserRolesAsync.</summary>
+    public Dictionary<string, IReadOnlyList<KeycloakRole>> UserRoles { get; } = [];
+
+    public Task<KeycloakRole> CreateCompositeRoleAsync(
+        string name, IReadOnlyDictionary<string, IReadOnlyList<string>>? attributes = null, CancellationToken cancellationToken = default)
+    {
+        CreatedRoles.Add((name, attributes));
+        return Task.FromResult(new KeycloakRole(Guid.NewGuid().ToString(), name));
+    }
+
+    public Task DeleteRoleAsync(string roleId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task AssignClientRolesToRoleAsync(string roleId, string appClientId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task AssignRoleToUserAsync(string userId, string roleId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task RemoveRoleFromUserAsync(string userId, string roleId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<IReadOnlyList<KeycloakRole>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default)
+        => Task.FromResult(UserRoles.TryGetValue(userId, out var roles) ? roles : []);
 }

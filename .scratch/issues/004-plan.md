@@ -15,10 +15,10 @@ Files: `src/UserManagement.Domain/Roles/{CustomRoleScope,CustomRoleService,Custo
 Change: `CustomRoleScope` (Global vs Client — no path round-trip like `GroupScope`, since Keycloak roles aren't tree-structured; scope is a value object here, carried as a role attribute at the infra layer in task 2/3). `CustomRoleService`: `EnsureCanManageRoleDefinition` (mirrors `EnsureCanManageGroupDefinition`), `EnsureCanAssignRole` (unlike group membership, no Global-carve-out — a custom role's own scope IS the assignment scope, so Client Admin can never assign an org-wide role even to their own users), `EnsureNoBaseRoleEscalation` (caller supplies the assignee's allowed-permissions ceiling rather than the service owning a hardcoded permission catalog — same reasoning as `EnsureSingleAppScope` taking scope values instead of a lookup). Reuses `UserManagement.Domain.Groups.BaseRole` rather than duplicating it (it's the same 3-role concept, not group-specific despite its current namespace).
 Verify: `dotnet test --filter CustomRoleServiceTests` — **12/12 passed**. Full `dotnet test` — **60/60 passed**, no regression. Task 1 done and verified 2026-08-16.
 
-### 2. Keycloak Admin client: composite-role + user-role-assignment support
-Files: `src/UserManagement.Infrastructure/Keycloak/{IKeycloakAdminClient,KeycloakAdminClient}.cs` (extend), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs` (extend).
-Change: `CreateCompositeRoleAsync(name, attributes)`, `AssignClientRolesToRoleAsync(roleId, appClientId, roleNames)` (diff+replace, same pattern as `AssignClientRolesToGroupAsync`), `DeleteRoleAsync(roleId)`, `AssignRoleToUserAsync(userId, roleId)`, `RemoveRoleFromUserAsync(userId, roleId)`, `GetUserRolesAsync(userId)`.
-Verify: `dotnet test --filter KeycloakAdminClientTests` green against real Testcontainers Keycloak.
+### 2. Keycloak Admin client: composite-role + user-role-assignment support — DONE
+Files: `src/UserManagement.Infrastructure/Keycloak/{IKeycloakAdminClient,KeycloakAdminClient,KeycloakRole}.cs` (extend), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs` (extend), `tests/UserManagement.Api.Tests/Controllers/FakeKeycloakAdminClient.cs` (extend — interface change forced it).
+Change: custom roles modeled as Keycloak realm roles (`isComposite=true`, scope carried as a role `attributes` entry rather than a path, since roles aren't tree-structured like groups). `CreateCompositeRoleAsync(name, attributes)`, `DeleteRoleAsync(roleId)` (via `roles-by-id`), `AssignClientRolesToRoleAsync(roleId, appClientId, roleNames)` (diff+replace against `roles-by-id/{id}/composites/clients/{clientUuid}`, same pattern as `AssignClientRolesToGroupAsync`), `AssignRoleToUserAsync`/`RemoveRoleFromUserAsync` (realm role-mappings), `GetUserRolesAsync` (direct realm role-mappings — custom roles are individually assigned, no group-style Global carve-out).
+Verify: `dotnet test --filter KeycloakAdminClientTests` — **10/10 passed** (6 existing + 4 new) against real Testcontainers Keycloak. Full `dotnet test` — **63/63 passed**, no regression. Task 2 done and verified 2026-08-16.
 
 ### 3. Custom-role CRUD + assignment API
 Files: `src/UserManagement.Api/Controllers/CustomRolesController.cs`, `src/UserManagement.Api/Dtos/CustomRoleDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesControllerTests.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesApiFactory.cs`.
@@ -52,7 +52,7 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 
 ## Progress
 - [x] 1. Custom-role domain rules
-- [ ] 2. Keycloak client: composite roles
+- [x] 2. Keycloak client: composite roles
 - [ ] 3. Custom-role CRUD + assignment API
 - [ ] 4. Union effective-roles (groups + custom roles)
 - [ ] 5. Combined effective-access view

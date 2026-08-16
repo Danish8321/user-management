@@ -32,4 +32,19 @@ public interface IKeycloakAdminClient
 
     /// <summary>Union of <paramref name="appClientId"/> client-roles the user holds directly or via any group membership.</summary>
     Task<IReadOnlyList<string>> GetEffectiveClientRolesAsync(string appClientId, string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates a realm role used as a custom role (see issue 001 stories 21-26). <paramref name="attributes"/> carries scope (Global vs Client).</summary>
+    Task<KeycloakRole> CreateCompositeRoleAsync(string name, IReadOnlyDictionary<string, IReadOnlyList<string>>? attributes = null, CancellationToken cancellationToken = default);
+
+    Task DeleteRoleAsync(string roleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces the custom role's client-role composites for <paramref name="appClientId"/> with exactly <paramref name="roleNames"/>.</summary>
+    Task AssignClientRolesToRoleAsync(string roleId, string appClientId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default);
+
+    Task AssignRoleToUserAsync(string userId, string roleId, CancellationToken cancellationToken = default);
+
+    Task RemoveRoleFromUserAsync(string userId, string roleId, CancellationToken cancellationToken = default);
+
+    /// <summary>The custom roles (realm roles) directly assigned to the user.</summary>
+    Task<IReadOnlyList<KeycloakRole>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default);
 }

@@ -101,4 +101,48 @@ public sealed class KeycloakAdminClientTests(KeycloakContainerFixture fixture) :
 
         Assert.Empty(effective);
     }
+
+    [Fact]
+    public async Task CreateCompositeRoleAsync_then_DeleteRoleAsync_round_trips()
+    {
+        var created = await fixture.Client.CreateCompositeRoleAsync(
+            "temp-custom-role", new Dictionary<string, IReadOnlyList<string>> { ["scope"] = ["global"] }, Ct);
+
+        Assert.Equal("temp-custom-role", created.Name);
+
+        await fixture.Client.DeleteRoleAsync(created.Id, Ct);
+    }
+
+    [Fact]
+    public async Task AssignRoleToUserAsync_then_GetUserRolesAsync_shows_the_assignment()
+    {
+        var role = await fixture.Client.CreateCompositeRoleAsync("assign-target-role", cancellationToken: Ct);
+        var userId = await fixture.GetUserIdAsync("alice", Ct);
+
+        await fixture.Client.AssignRoleToUserAsync(userId, role.Id, Ct);
+        var roles = await fixture.Client.GetUserRolesAsync(userId, Ct);
+        Assert.Contains(roles, r => r.Id == role.Id);
+
+        await fixture.Client.RemoveRoleFromUserAsync(userId, role.Id, Ct);
+        var afterRemove = await fixture.Client.GetUserRolesAsync(userId, Ct);
+        Assert.DoesNotContain(afterRemove, r => r.Id == role.Id);
+
+        await fixture.Client.DeleteRoleAsync(role.Id, Ct);
+    }
+
+    [Fact]
+    public async Task AssignClientRolesToRoleAsync_makes_the_role_grant_that_apps_features_to_its_holder()
+    {
+        var role = await fixture.Client.CreateCompositeRoleAsync("feature-grant-role", cancellationToken: Ct);
+        await fixture.Client.AssignClientRolesToRoleAsync(role.Id, "other-app", ["other-feature"], Ct);
+
+        var userId = await fixture.GetUserIdAsync("alice", Ct);
+        await fixture.Client.AssignRoleToUserAsync(userId, role.Id, Ct);
+
+        var effective = await fixture.Client.GetEffectiveClientRolesAsync("other-app", userId, Ct);
+        Assert.Contains("other-feature", effective);
+
+        await fixture.Client.RemoveRoleFromUserAsync(userId, role.Id, Ct);
+        await fixture.Client.DeleteRoleAsync(role.Id, Ct);
+    }
 }

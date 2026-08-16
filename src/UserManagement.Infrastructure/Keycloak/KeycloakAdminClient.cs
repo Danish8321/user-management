@@ -213,6 +213,99 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
         return [.. roleNames];
     }
 
+    public async Task<KeycloakRole> CreateCompositeRoleAsync(
+        string name, IReadOnlyDictionary<string, IReadOnlyList<string>>? attributes = null, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(
+            HttpMethod.Post, $"admin/realms/{_options.Realm}/roles",
+            new RoleRepresentation { Name = name, Composite = true, Attributes = attributes }, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var created = await SendAsync<RoleRepresentation>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles/{Uri.EscapeDataString(name)}", cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException($"Role '{name}' was created but could not be re-read.");
+
+        return new KeycloakRole(created.Id!, created.Name!);
+    }
+
+    public async Task DeleteRoleAsync(string roleId, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRawAsync(
+            HttpMethod.Delete, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}", body: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task AssignClientRolesToRoleAsync(
+        string roleId, string appClientId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default)
+    {
+        var kcClientId = await ResolveClientUuidAsync(appClientId, cancellationToken);
+
+        var existing = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get,
+            $"admin/realms/{_options.Realm}/roles-by-id/{roleId}/composites/clients/{kcClientId}",
+            cancellationToken: cancellationToken) ?? [];
+
+        var toRemoveNames = existing.Select(r => r.Name).Except(roleNames).ToList();
+        if (toRemoveNames.Count > 0)
+        {
+            var toRemove = existing.Where(r => toRemoveNames.Contains(r.Name)).ToList();
+            using var removeResponse = await SendRawAsync(
+                HttpMethod.Delete, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}/composites", toRemove, cancellationToken);
+            removeResponse.EnsureSuccessStatusCode();
+        }
+
+        var toAddNames = roleNames.Except(existing.Select(r => r.Name)).ToList();
+        if (toAddNames.Count > 0)
+        {
+            var available = await SendAsync<List<RoleRepresentation>>(
+                HttpMethod.Get, $"admin/realms/{_options.Realm}/clients/{kcClientId}/roles", cancellationToken: cancellationToken)
+                ?? [];
+
+            var toAdd = available.Where(r => toAddNames.Contains(r.Name)).ToList();
+            var missing = toAddNames.Except(toAdd.Select(r => r.Name)).ToList();
+            if (missing.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Client '{appClientId}' has no role(s) named: {string.Join(", ", missing)}.");
+            }
+
+            using var addResponse = await SendRawAsync(
+                HttpMethod.Post, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}/composites", toAdd, cancellationToken);
+            addResponse.EnsureSuccessStatusCode();
+        }
+    }
+
+    public async Task AssignRoleToUserAsync(string userId, string roleId, CancellationToken cancellationToken = default)
+    {
+        var role = await SendAsync<RoleRepresentation>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}", cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException($"Role {roleId} not found.");
+
+        using var response = await SendRawAsync(
+            HttpMethod.Post, $"admin/realms/{_options.Realm}/users/{userId}/role-mappings/realm", new[] { role }, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task RemoveRoleFromUserAsync(string userId, string roleId, CancellationToken cancellationToken = default)
+    {
+        var role = await SendAsync<RoleRepresentation>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}", cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException($"Role {roleId} not found.");
+
+        using var response = await SendRawAsync(
+            HttpMethod.Delete, $"admin/realms/{_options.Realm}/users/{userId}/role-mappings/realm", new[] { role }, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task<IReadOnlyList<KeycloakRole>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var roles = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/users/{userId}/role-mappings/realm", cancellationToken: cancellationToken)
+            ?? [];
+
+        return [.. roles.Select(r => new KeycloakRole(r.Id!, r.Name!))];
+    }
+
     private async Task<string> ResolveClientUuidAsync(string clientId, CancellationToken cancellationToken)
     {
         if (_clientIdCache.TryGetValue(clientId, out var cached))
@@ -343,6 +436,8 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
     {
         public string? Id { get; init; }
         public required string Name { get; init; }
+        public bool? Composite { get; init; }
+        public IReadOnlyDictionary<string, IReadOnlyList<string>>? Attributes { get; init; }
     }
 
     private sealed class UserRepresentation
