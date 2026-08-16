@@ -1,7 +1,7 @@
 ---
 issue: 001-feature-access-control-groups-roles
 scope: Groups slice only (custom roles = follow-up plan, out of scope here)
-status: in-progress
+status: done
 ---
 
 # Plan: Groups feature slice (Keycloak-backed)
@@ -68,10 +68,11 @@ Files: `client/src/app/features/groups/{group-members.component,group-members.co
 Change: `GroupMembersComponent` (standalone, signals) — reads members via `httpResource()` at call site (matches task-7 pattern); add/remove single user, bulk-add (comma-separated user IDs), all calling task-4 membership endpoints (`addMember`/`removeMember`/`bulkAddMembers` on `GroupsService`). Member add/remove/bulk-add require the operator to type the target user's clientId manually — `GET .../members` doesn't return it (`GroupMemberResponse` has only `UserId`/`Username`); documented as a deliberate scope decision in `.scratch/issues/003-members-ui-requires-manual-clientid.md` rather than extending the endpoint (out of scope for this slice).
 Verify: `ng test --watch=false` — **14/14 passed** (4 test files; `group-members.component.spec.ts` covers members list render, add/remove/bulk-add against `GroupsService` spies). `ng lint` — clean. `dotnet test` — 35/44 passed (9 pre-existing Docker-Testcontainers-unavailable failures, unrelated, unchanged since before this task). Manual bulk-add verified via passing component spec (`bulkAdd()` parses comma-separated IDs, calls `bulkAddMembers`, reloads `membersResource`) — no running dev/Keycloak environment available in this session for a live browser check. Task 8 done and verified 2026-08-15.
 
-### 9. End-to-end integration test: union resolution + isolation
-Files: `tests/UserManagement.Api.Tests/EndToEnd/EffectiveAccessE2ETests.cs`.
-Change: full-stack test (real Keycloak + Postgres via Testcontainers): create 2 groups in App A for a user, verify effective-roles union; create App B group, verify App A's effective-roles endpoint never leaks App B's roles and vice versa; verify Client Admin cannot create a Global group or touch another client's group via the real API.
-Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
+### 9. End-to-end integration test: union resolution + isolation — DONE
+Files: `tests/UserManagement.Api.Tests/EndToEnd/{EffectiveAccessE2ETests,EndToEndFixture}.cs`.
+Change: `EndToEndFixture` (`WebApplicationFactory<Program>` + `IAsyncLifetime`) boots a real Keycloak container (realm-export fixture) and a real Postgres container, points the app's config (`Keycloak:*`, `ConnectionStrings:AuditDb`) at them via `ConfigureAppConfiguration`, and runs `AuditDbContext.Database.MigrateAsync()` — no fakes, unlike `GroupsApiFactory`. Four tests: (1) creates two fresh Global clm-app groups via the real API, assigns `feature-a`/`feature-b`, adds alice to both, asserts `GET apps/clm-app/users/{id}/effective-roles` returns the union, then creates an other-app group with `other-feature`/alice-as-member and asserts neither app's effective-roles endpoint leaks the other's role; (2) `clm-app` caller requesting `other-app`'s effective-roles gets 403; (3) Client Admin creating a Global group gets 403; (4) Client Admin deleting another client's group gets 403.
+Note: the realm fixture's preseeded `team-a`/`team-b` groups have paths (`/team-b`) that predate the `/global/...`|`/clients/{id}/...` convention `GroupScope.FromPath` requires (enforced by app-created groups only) — reusing them for membership calls 500s. Test creates fresh groups via the real `POST .../groups` instead of reusing the fixture groups; not filing a ticket since it's a realm-fixture/production-convention mismatch pre-dating this task, not an open question.
+Verify: `dotnet test --filter EffectiveAccessE2ETests` — **4/4 passed** against real Testcontainers Keycloak+Postgres. Full `dotnet test` — **48/48 passed**, no regressions. Task 9 done and verified 2026-08-16.
 
 ## Progress
 - [x] 1. Scaffold
@@ -82,4 +83,5 @@ Verify: `dotnet test --filter EffectiveAccessE2ETests` green.
 - [x] 6. Audit log
 - [x] 7. Angular group list/create/delete
 - [x] 8. Angular member assignment
+- [x] 9. E2E isolation test
 - [ ] 9. E2E isolation test
