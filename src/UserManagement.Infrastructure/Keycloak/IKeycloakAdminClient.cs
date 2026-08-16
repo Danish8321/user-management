@@ -53,4 +53,10 @@ public interface IKeycloakAdminClient
 
     /// <summary>A single custom role by id, including its scope attribute.</summary>
     Task<KeycloakRole> GetCustomRoleAsync(string roleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Groups the user currently belongs to (all apps, unfiltered).</summary>
+    Task<IReadOnlyList<KeycloakGroup>> GetUserGroupsAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>The role's composite client-role names for <paramref name="appClientId"/> (empty if it grants that app nothing).</summary>
+    Task<IReadOnlyList<string>> GetRoleClientRolesAsync(string roleId, string appClientId, CancellationToken cancellationToken = default);
 }

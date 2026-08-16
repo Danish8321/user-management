@@ -86,4 +86,16 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         => Task.FromResult(CustomRoles.TryGetValue(roleId, out var role)
             ? role
             : throw new InvalidOperationException($"Role {roleId} not found."));
+
+    /// <summary>Keyed userId -> canned result for GetUserGroupsAsync.</summary>
+    public Dictionary<string, IReadOnlyList<KeycloakGroup>> UserGroups { get; } = [];
+
+    public Task<IReadOnlyList<KeycloakGroup>> GetUserGroupsAsync(string userId, CancellationToken cancellationToken = default)
+        => Task.FromResult(UserGroups.TryGetValue(userId, out var groups) ? groups : []);
+
+    /// <summary>Keyed "{roleId}:{appClientId}" -> canned result for GetRoleClientRolesAsync.</summary>
+    public Dictionary<string, IReadOnlyList<string>> RoleClientRoles { get; } = [];
+
+    public Task<IReadOnlyList<string>> GetRoleClientRolesAsync(string roleId, string appClientId, CancellationToken cancellationToken = default)
+        => Task.FromResult(RoleClientRoles.TryGetValue($"{roleId}:{appClientId}", out var roles) ? roles : []);
 }

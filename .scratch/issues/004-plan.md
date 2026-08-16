@@ -30,10 +30,10 @@ Files: `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs` (ne
 Change: **no code change required** — `GetEffectiveClientRolesAsync`'s existing `role-mappings/clients/{kcClientId}/composite` call already asks Keycloak for the *effective* (transitively-resolved) client roles, and Keycloak resolves composite realm roles (custom roles) into that set the same as it resolves group-assigned client roles. Added `GetEffectiveClientRolesAsync_unions_a_group_derived_role_with_a_custom_role_derived_role` to pin this down as a regression guard (alice's existing `/team-a` → `feature-a` group grant, plus a fresh custom role granting `feature-b` for the same app, both show up in one effective-roles call). `EffectiveRolesController`'s isolation check needs no change — same seam covers both sources, confirmed by the untouched `GetEffectiveClientRolesAsync_never_returns_another_apps_roles` test still passing.
 Verify: `dotnet test --filter KeycloakAdminClientTests` — **11/11 passed** (10 existing + 1 new), green on first run (no red phase needed — production code already correct, the task was proving it). Full `dotnet test` — **74/74 passed**, no regression. Task 4 done and verified 2026-08-16.
 
-### 5. Combined effective-access view
-Files: `src/UserManagement.Api/Controllers/UserAccessController.cs`, `src/UserManagement.Api/Dtos/UserAccessDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/UserAccessControllerTests.cs`.
-Change: `GET apps/{appClientId}/users/{userId}/access` — returns groups the user belongs to (that grant this app's roles) + custom roles the user holds (that grant this app's roles) + the resulting effective client-role union, in one response (story 7, 26). Admin-only (`X-Role` required, unlike the client-service-only effective-roles endpoint).
-Verify: `dotnet test --filter UserAccessControllerTests` green.
+### 5. Combined effective-access view — DONE
+Files: `src/UserManagement.Api/Controllers/UserAccessController.cs`, `src/UserManagement.Api/Dtos/UserAccessDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/UserAccessControllerTests.cs`, `src/UserManagement.Infrastructure/Keycloak/{IKeycloakAdminClient,KeycloakAdminClient,KeycloakRole}.cs` (extend — `GetUserGroupsAsync`, `GetRoleClientRolesAsync`), `tests/UserManagement.Api.Tests/Controllers/FakeKeycloakAdminClient.cs` (extend).
+Change: `GET apps/{appClientId}/users/{userId}/access` — returns groups the user belongs to filtered to ones carrying a role-mapping for this app (`GetUserGroupsAsync` ∩ `GetGroupsAsync(appClientId)`) + custom roles the user holds filtered to ones granting this app anything (`GetUserRolesAsync` filtered via new `GetRoleClientRolesAsync(roleId, appClientId)`, non-empty) + the resulting effective client-role union (reuses task 4's `GetEffectiveClientRolesAsync`), in one response (story 7, 26). Admin-only: no extra role gate added — `ActingUserMiddleware` already 401s without `X-Role` on any route that isn't `/effective-roles`, and this endpoint follows the existing unrestricted-read precedent set by `GroupsController`/`CustomRolesController`'s list endpoints (no story specifies a Client-Admin-only-sees-own-client restriction on this read, so none was invented). `GetEffectiveClientRolesAsync` refactored to call the new `GetUserGroupsAsync` instead of duplicating the group-fetch inline (no behavior change).
+Verify: `dotnet test --filter UserAccessControllerTests` — **3/3 passed** (fakes, same style as `CustomRolesControllerTests`). Full `dotnet test` — **77/77 passed**, no regression. Task 5 done and verified 2026-08-16.
 
 ### 6. Angular: custom-role list/create/delete UI
 Files: `client/src/app/features/roles/{custom-role-list.component,custom-role-list.component.spec}.ts` (+html/scss), `client/src/app/features/roles/custom-roles.service.ts`.
@@ -55,7 +55,7 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 - [x] 2. Keycloak client: composite roles
 - [x] 3. Custom-role CRUD + assignment API
 - [x] 4. Union effective-roles (groups + custom roles)
-- [ ] 5. Combined effective-access view
+- [x] 5. Combined effective-access view
 - [ ] 6. Angular custom-role list/create/delete
 - [ ] 7. Angular per-user role assignment
 - [ ] 8. E2E: union, escalation guard, isolation

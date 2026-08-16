@@ -192,9 +192,7 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
             $"admin/realms/{_options.Realm}/users/{userId}/role-mappings/clients/{kcClientId}/composite",
             cancellationToken: cancellationToken) ?? [];
 
-        var groups = await SendAsync<List<GroupRepresentation>>(
-            HttpMethod.Get, $"admin/realms/{_options.Realm}/users/{userId}/groups", cancellationToken: cancellationToken)
-            ?? [];
+        var groups = await GetUserGroupsAsync(userId, cancellationToken);
 
         var roleNames = new HashSet<string>(direct.Select(r => r.Name!));
         foreach (var group in groups)
@@ -323,6 +321,28 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
             ?? throw new InvalidOperationException($"Role {roleId} not found.");
 
         return new KeycloakRole(role.Id!, role.Name!, role.Attributes);
+    }
+
+    public async Task<IReadOnlyList<KeycloakGroup>> GetUserGroupsAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var groups = await SendAsync<List<GroupRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/users/{userId}/groups", cancellationToken: cancellationToken)
+            ?? [];
+
+        return [.. groups.Select(g => new KeycloakGroup(g.Id!, g.Name!, g.Path!))];
+    }
+
+    public async Task<IReadOnlyList<string>> GetRoleClientRolesAsync(
+        string roleId, string appClientId, CancellationToken cancellationToken = default)
+    {
+        var kcClientId = await ResolveClientUuidAsync(appClientId, cancellationToken);
+
+        var roles = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get,
+            $"admin/realms/{_options.Realm}/roles-by-id/{roleId}/composites/clients/{kcClientId}",
+            cancellationToken: cancellationToken) ?? [];
+
+        return [.. roles.Select(r => r.Name!)];
     }
 
     private async Task<string> ResolveClientUuidAsync(string clientId, CancellationToken cancellationToken)
