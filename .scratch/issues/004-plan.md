@@ -25,10 +25,10 @@ Files: `src/UserManagement.Api/Controllers/CustomRolesController.cs`, `src/UserM
 Change: **route/design deviation from the original task text** — `[Route("custom-roles")]`, not app-scoped (a custom role's consuming-app feature grant is assigned *after* creation, not at creation like a group's path; per-app filtering is task 5's job). No separate "permissions" endpoint for this admin app's own permission client-roles — that needs a configured admin-app-client-id decision not yet made; deferred rather than guessed (see task 5 note). Endpoints: `GET/POST custom-roles`, `DELETE {roleId}`, `PUT {roleId}/apps/{appClientId}/features` (assigns one consuming app's client-roles, reuses task-2's `AssignClientRolesToRoleAsync`), `POST {roleId}/assignments`/`DELETE {roleId}/assignments/{userId}`. Scope is read from Keycloak (`GetCustomRoleAsync`'s attributes), not trusted from a client-supplied query param like groups' `path` — unlike a group's path (which IS the resource's real identity, self-verifying), a role's scope is metadata separate from its id, so trusting a caller-supplied value would let a forged scope bypass `EnsureCanManageRoleDefinition`/`EnsureCanAssignRole`.
 Verify: `dotnet test --filter CustomRolesControllerTests` — **8/8 passed** (fakes, same style as `GroupsControllerTests`). Full `dotnet test` — **73/73 passed**, no regression. Task 3 done and verified 2026-08-16.
 
-### 4. Union effective-roles across groups + custom roles
-Files: `src/UserManagement.Infrastructure/Keycloak/KeycloakAdminClient.cs` (`GetEffectiveClientRolesAsync`), `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs`.
-Change: extend `GetEffectiveClientRolesAsync` to also resolve the user's directly-assigned composite roles' client-role mappings for `appClientId`, unioned with the existing group-derived set (story 24). `EffectiveRolesController`'s isolation check (caller-clientId == appClientId) needs no change — same seam covers both sources.
-Verify: `dotnet test --filter KeycloakAdminClientTests` green; existing `EffectiveAccessE2ETests` still green (regression).
+### 4. Union effective-roles across groups + custom roles — DONE
+Files: `tests/UserManagement.Api.Tests/Keycloak/KeycloakAdminClientTests.cs` (new test only — no production change needed).
+Change: **no code change required** — `GetEffectiveClientRolesAsync`'s existing `role-mappings/clients/{kcClientId}/composite` call already asks Keycloak for the *effective* (transitively-resolved) client roles, and Keycloak resolves composite realm roles (custom roles) into that set the same as it resolves group-assigned client roles. Added `GetEffectiveClientRolesAsync_unions_a_group_derived_role_with_a_custom_role_derived_role` to pin this down as a regression guard (alice's existing `/team-a` → `feature-a` group grant, plus a fresh custom role granting `feature-b` for the same app, both show up in one effective-roles call). `EffectiveRolesController`'s isolation check needs no change — same seam covers both sources, confirmed by the untouched `GetEffectiveClientRolesAsync_never_returns_another_apps_roles` test still passing.
+Verify: `dotnet test --filter KeycloakAdminClientTests` — **11/11 passed** (10 existing + 1 new), green on first run (no red phase needed — production code already correct, the task was proving it). Full `dotnet test` — **74/74 passed**, no regression. Task 4 done and verified 2026-08-16.
 
 ### 5. Combined effective-access view
 Files: `src/UserManagement.Api/Controllers/UserAccessController.cs`, `src/UserManagement.Api/Dtos/UserAccessDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/UserAccessControllerTests.cs`.
@@ -54,7 +54,7 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 - [x] 1. Custom-role domain rules
 - [x] 2. Keycloak client: composite roles
 - [x] 3. Custom-role CRUD + assignment API
-- [ ] 4. Union effective-roles (groups + custom roles)
+- [x] 4. Union effective-roles (groups + custom roles)
 - [ ] 5. Combined effective-access view
 - [ ] 6. Angular custom-role list/create/delete
 - [ ] 7. Angular per-user role assignment

@@ -145,4 +145,23 @@ public sealed class KeycloakAdminClientTests(KeycloakContainerFixture fixture) :
         await fixture.Client.RemoveRoleFromUserAsync(userId, role.Id, Ct);
         await fixture.Client.DeleteRoleAsync(role.Id, Ct);
     }
+
+    [Fact]
+    public async Task GetEffectiveClientRolesAsync_unions_a_group_derived_role_with_a_custom_role_derived_role()
+    {
+        // alice is already in /team-a (feature-a). Grant her a custom role carrying feature-b for the same app.
+        var role = await fixture.Client.CreateCompositeRoleAsync("union-check-role", cancellationToken: Ct);
+        await fixture.Client.AssignClientRolesToRoleAsync(role.Id, "clm-app", ["feature-b"], Ct);
+
+        var userId = await fixture.GetUserIdAsync("alice", Ct);
+        await fixture.Client.AssignRoleToUserAsync(userId, role.Id, Ct);
+
+        var effective = await fixture.Client.GetEffectiveClientRolesAsync("clm-app", userId, Ct);
+
+        Assert.Contains("feature-a", effective);
+        Assert.Contains("feature-b", effective);
+
+        await fixture.Client.RemoveRoleFromUserAsync(userId, role.Id, Ct);
+        await fixture.Client.DeleteRoleAsync(role.Id, Ct);
+    }
 }
