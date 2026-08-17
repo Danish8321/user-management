@@ -2,7 +2,7 @@
 id: 005
 title: No endpoint to assign this admin app's own permission client-roles to a custom role
 labels: [query, deferred]
-status: open
+status: closed
 ---
 
 # 005 — Admin-app-own-permissions endpoint deferred
@@ -37,3 +37,12 @@ needs this admin app's own permission client-roles concretely, decide then: regi
 `realm-export.json` with a small permission-role catalog, add
 `KeycloakOptions.AdminAppClientId`, and reuse `PUT {roleId}/apps/{appClientId}/features`
 unchanged (no new endpoint) by passing that fixed id as the route's `appClientId`.
+
+## Resolution (plan-008)
+
+Done exactly as sketched: `user-management-app` client registered (task 2),
+`KeycloakOptions.AdminAppClientId` added (task 2), and the existing
+`PUT {roleId}/apps/{appClientId}/features` reused unchanged for admin-app permissions
+(task 5, `AdminAppPermissionsComponent`) — no new mutation endpoint. Escalation guard wired
+into both mutation paths (task 4) and proven end-to-end (task 6,
+`CustomRoleAccessE2ETests`, 2026-08-17).

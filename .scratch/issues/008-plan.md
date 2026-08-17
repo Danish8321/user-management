@@ -1,7 +1,7 @@
 ---
 issue: 001-feature-access-control-groups-roles
 scope: Admin-app permissions on custom roles + base-role escalation guard (closes ticket 005) — stories 21, 26 and the spec's role-interaction rule
-status: in-progress
+status: done
 ---
 
 # Plan: Admin-app permissions and the escalation guard
@@ -48,10 +48,10 @@ Change: `GET /admin-app/permissions` returning the admin app's client id and its
 New `AdminAppPermissionsComponent`: loads the catalog via httpResource, checkboxes, reuses existing `CustomRolesService.assignFeatures` (admin app's own client id is just another `appClientId`) — no new service method needed. Mounted next to the existing per-role Assign panel.
 Verify: `dotnet test --filter AdminAppControllerTests` — 1/1 passed. `ng test` — 30/30 passed (3 new). `.claude/scripts/check.sh` — **OK** (backend 125/125, client 30/30, lint clean).
 
-### 6. End-to-end escalation test
+### 6. End-to-end escalation test — DONE
 Files: `tests/UserManagement.Api.Tests/EndToEnd/CustomRoleAccessE2ETests.cs` (extend).
 Change: through the real stack — a role carrying `manage-groups` cannot be assigned to a `Client`-base-role user, the same role can be assigned to a Client Admin, and widening a role held by a Client user is rejected. This is the case plan-004 task 8 explicitly scoped out for lack of an HTTP path; closes ticket 005.
-Verify: `dotnet test --filter CustomRoleAccessE2ETests`; full `.claude/scripts/check.sh`.
+Verify: `dotnet test --filter CustomRoleAccessE2ETests` — **7/7 passed** (3 new, all green first run against real Keycloak — the guard logic itself was already exercised by task 4's controller tests; this only proves the real HTTP path + real Keycloak roundtrip). `.claude/scripts/check.sh` — **OK** (backend 128/128, client 30/30, lint clean). Closes ticket 005.
 
 ## Progress
 - [x] 1. Permission catalog + ceiling (domain)
@@ -59,4 +59,4 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests`; full `.claude/scripts/c
 - [x] 3. Keycloak reads: base role, role holders
 - [x] 4. Guard wired into both mutation paths
 - [x] 5. Catalog endpoint + UI
-- [ ] 6. E2E escalation test
+- [x] 6. E2E escalation test

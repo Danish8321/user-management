@@ -1,17 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
 using UserManagement.Api.Dtos;
+using UserManagement.Domain.Roles;
 
 namespace UserManagement.Api.Tests.EndToEnd;
 
 /// <summary>
 /// Full-stack test against real Keycloak + Postgres (Testcontainers): custom-role union with
-/// group-derived roles, and Client Admin scoping/isolation, exercised through the real HTTP
-/// pipeline. NOTE: the base-role-escalation guard (<c>CustomRoleService.EnsureNoBaseRoleEscalation</c>)
-/// has no HTTP path to exercise yet — it guards granting this admin app's own permission
-/// client-roles above the assignee's base role, and that endpoint is deferred (see
-/// .scratch/issues/005-admin-app-permissions-endpoint-deferred.md). It's covered at the unit
-/// level only (CustomRoleServiceTests, task 1) until that endpoint exists.
+/// group-derived roles, Client Admin scoping/isolation, and the base-role-escalation guard
+/// (<c>CustomRoleService.EnsureNoBaseRoleEscalation</c>), exercised through the real HTTP
+/// pipeline. Closes ticket 005 — the admin app's own permission client-roles now have an HTTP
+/// path (plan-008), so the guard is reachable here instead of unit-level only.
 /// </summary>
 public sealed class CustomRoleAccessE2ETests : IClassFixture<EndToEndFixture>
 {
@@ -87,6 +86,49 @@ public sealed class CustomRoleAccessE2ETests : IClassFixture<EndToEndFixture>
             $"apps/other-app/users/{aliceId}/effective-roles", Ct);
 
         Assert.DoesNotContain("feature-a", otherRoles!);
+    }
+
+    [Fact]
+    public async Task A_role_carrying_admin_app_permissions_cannot_be_assigned_to_a_Client_base_role_user()
+    {
+        var admin = _fixture.ClientAs("OperationAdmin");
+        var role = await CreateCustomRoleAsync(admin, "e2e-powerful-role", clientId: null, Ct);
+        await AssignRoleFeaturesAsync(admin, role.Id, "user-management-app", [AdminAppPermissions.ManageGroups], Ct);
+        var carolId = await _fixture.GetUserIdAsync("carol", Ct);
+
+        var response = await admin.PostAsJsonAsync(
+            $"custom-roles/{role.Id}/assignments", new AssignRoleToUserRequest(carolId, "clm-app"), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_role_carrying_admin_app_permissions_can_be_assigned_to_a_ClientAdmin_base_role_user()
+    {
+        var admin = _fixture.ClientAs("OperationAdmin");
+        var role = await CreateCustomRoleAsync(admin, "e2e-powerful-role-ok", clientId: null, Ct);
+        await AssignRoleFeaturesAsync(admin, role.Id, "user-management-app", [AdminAppPermissions.ManageGroups], Ct);
+        var bobId = await _fixture.GetUserIdAsync("bob", Ct);
+
+        var response = await admin.PostAsJsonAsync(
+            $"custom-roles/{role.Id}/assignments", new AssignRoleToUserRequest(bobId, "clm-app"), Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Widening_a_role_already_held_by_a_Client_base_role_user_is_rejected()
+    {
+        var admin = _fixture.ClientAs("OperationAdmin");
+        var role = await CreateCustomRoleAsync(admin, "e2e-widen-role", clientId: null, Ct);
+        var carolId = await _fixture.GetUserIdAsync("carol", Ct);
+        await AssignRoleToUserAsync(admin, role.Id, carolId, "clm-app", Ct);
+
+        var response = await admin.PutAsJsonAsync(
+            $"custom-roles/{role.Id}/apps/user-management-app/features",
+            new AssignRoleFeaturesRequest([AdminAppPermissions.ManageGroups]), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     private static async Task<GroupResponse> CreateGroupAsync(
