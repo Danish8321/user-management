@@ -40,10 +40,10 @@ Files: `client/src/app/features/roles/{custom-role-list.component,custom-role-li
 Change: mirrors `group-list.component` from the start (Angular 22 best practices applied directly, not as a follow-up pass this time): `httpResource()` for the list read, `input()`/`computed()` for `isClientAdmin`/`callerClientId`/`canCreateGlobal`, Signal Forms (`form()`/`FormField`/`FormRoot`) for the create form, `@Service()` decorator (not `@Injectable({providedIn:'root'})`), native `@if`/`@for` control flow, labelled inputs (WCAG AA). List isn't app-scoped in the API (task 3's route is `custom-roles`, not app-nested), so the component takes no `appClientId` input, unlike `GroupListComponent`. `CustomRolesService` also carries `assignFeatures`/`assignToUser`/`unassignFromUser` wrappers now (used by task 7). Regenerated `api-types.ts` against the Api's live `/openapi/v1.json` (had to run the Api with `ASPNETCORE_ENVIRONMENT=Development` — the dev-only OpenAPI doc 404s under the default `Production` env — verified via `mcp__angular-cli__get_best_practices` guide and confirmed against `list_projects`' `frameworkVersion: 22`).
 Verify: `ng lint` — clean. `ng test --watch=false` — **18/18 passed** (4 new: load/create/delete/hide-Global, same shape as `GroupListComponent`'s spec). Full `dotnet test` — **77/77 passed**, no regression (types regeneration and route addition are client-only). Task 6 done and verified 2026-08-17.
 
-### 7. Angular: per-user role assignment UI
-Files: `client/src/app/features/roles/{user-role-assignment.component,user-role-assignment.component.spec}.ts` (+html/scss).
-Change: single assign/unassign per user (no bulk — out of scope per spec §Out of Scope). Requires manual clientId entry for the target user, same documented tradeoff as ticket 003 (members UI) unless task 5's combined view is wired in first to source it.
-Verify: `ng test --watch=false` green, `ng lint` clean.
+### 7. Angular: per-user role assignment UI — DONE
+Files: `client/src/app/features/roles/{user-role-assignment.component,user-role-assignment.component.spec}.ts` (+html/scss), `client/src/app/features/roles/custom-role-list.component.ts` (+html — mounts it inline per role, toggled, same "Assign" button pattern as `GroupListComponent`'s "Members" toggle).
+Change: single assign/unassign per user (no bulk — out of scope per spec §Out of Scope). Requires manual clientId entry for the target user, same documented tradeoff as ticket 003 (members UI) unless task 5's combined view is wired in first to source it. Unlike `GroupMembersComponent` (older manual `[value]`/`(input)` bindings, not yet upgraded), this new component uses Signal Forms (`form()`/`FormField`/`FormRoot`) from the start per the best-practices guide. Surfaces a success/error message per action (`assignSucceeded`/`assignError`, mirrored for unassign) since there's no member list here to visibly reflect the result the way `GroupMembersComponent`'s member list does.
+Verify: `ng lint` — clean. `ng test --watch=false` — **22/22 passed** (4 new: assign, blocked-incomplete-form, error-surfaced, unassign). Full `dotnet test` — **77/77 passed**, no regression (client-only change). Task 7 done and verified 2026-08-17.
 
 ### 8. End-to-end integration test: combined union, escalation guard, isolation
 Files: `tests/UserManagement.Api.Tests/EndToEnd/CustomRoleAccessE2ETests.cs` (reuses `EndToEndFixture`).
@@ -57,5 +57,5 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 - [x] 4. Union effective-roles (groups + custom roles)
 - [x] 5. Combined effective-access view
 - [x] 6. Angular custom-role list/create/delete
-- [ ] 7. Angular per-user role assignment
+- [x] 7. Angular per-user role assignment
 - [ ] 8. E2E: union, escalation guard, isolation

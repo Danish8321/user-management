@@ -2,10 +2,11 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormField, FormRoot, form, required } from '@angular/forms/signals';
 import { CustomRoleResponse, CustomRolesService } from './custom-roles.service';
+import { UserRoleAssignmentComponent } from './user-role-assignment.component';
 
 @Component({
   selector: 'app-custom-role-list',
-  imports: [FormField, FormRoot],
+  imports: [FormField, FormRoot, UserRoleAssignmentComponent],
   templateUrl: './custom-role-list.component.html',
   styleUrl: './custom-role-list.component.scss',
 })
@@ -16,6 +17,12 @@ export class CustomRoleListComponent {
   readonly isClientAdmin = input(false);
   /** The caller's own client id, used to scope roles they create when they're a Client Admin. */
   readonly callerClientId = input<string | null>(null);
+
+  readonly selectedRole = signal<CustomRoleResponse | null>(null);
+
+  toggleAssignment(role: CustomRoleResponse) {
+    this.selectedRole.set(this.selectedRole()?.id === role.id ? null : role);
+  }
 
   private readonly rolesResource = httpResource<CustomRoleResponse[]>(() => '/custom-roles');
   readonly roles = computed(() => this.rolesResource.value() ?? []);

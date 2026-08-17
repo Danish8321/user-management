@@ -12,8 +12,14 @@
       <li>
         <span>{{ role.name }}</span>
         <span class="scope">{{ role.clientId ?? 'Global' }}</span>
+        <button type="button" (click)="toggleAssignment(role)">Assign</button>
         <button type="button" (click)="deleteRole(role)">Delete</button>
       </li>
+      @if (selectedRole()?.id === role.id) {
+        <li>
+          <app-user-role-assignment [roleId]="role.id" />
+        </li>
+      }
     } @empty {
       @if (!isLoading()) {
         <li class="empty">No custom roles yet.</li>

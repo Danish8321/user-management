@@ -1,0 +1,16 @@
+.user-role-assignment {
+  form {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .error {
+    color: #b00020;
+  }
+
+  .success {
+    color: #0a7a2a;
+  }
+}

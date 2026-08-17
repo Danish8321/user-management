@@ -1,0 +1,41 @@
+<section class="user-role-assignment">
+  <h3>Assign role to user</h3>
+
+  <form [formRoot]="assignForm" (submit)="assign()">
+    <label>
+      User ID
+      <input [formField]="assignForm.userId" />
+    </label>
+    <label>
+      Client ID
+      <input [formField]="assignForm.clientId" />
+    </label>
+    <button type="submit">Assign</button>
+    @if (assignError()) {
+      <p class="error" role="alert">{{ assignError() }}</p>
+    }
+    @if (assignSucceeded()) {
+      <p class="success" role="status">Role assigned.</p>
+    }
+  </form>
+
+  <h3>Unassign role from user</h3>
+
+  <form [formRoot]="unassignForm" (submit)="unassign()">
+    <label>
+      User ID
+      <input [formField]="unassignForm.userId" />
+    </label>
+    <label>
+      Client ID
+      <input [formField]="unassignForm.clientId" />
+    </label>
+    <button type="submit">Unassign</button>
+    @if (unassignError()) {
+      <p class="error" role="alert">{{ unassignError() }}</p>
+    }
+    @if (unassignSucceeded()) {
+      <p class="success" role="status">Role unassigned.</p>
+    }
+  </form>
+</section>
