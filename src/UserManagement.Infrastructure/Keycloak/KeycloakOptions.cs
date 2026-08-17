@@ -19,4 +19,11 @@ public sealed class KeycloakOptions
 
     /// <summary>Client secret for <see cref="AdminClientId"/>.</summary>
     public required string AdminClientSecret { get; init; }
+
+    /// <summary>
+    /// Client ID of *this* admin app's own Keycloak client, whose client-roles are the permission
+    /// catalog in <see cref="UserManagement.Domain.Roles.AdminAppPermissions"/>. Distinct from
+    /// <see cref="AdminClientId"/>, which is the service account this app authenticates *as*.
+    /// </summary>
+    public string AdminAppClientId { get; init; } = "user-management-app";
 }

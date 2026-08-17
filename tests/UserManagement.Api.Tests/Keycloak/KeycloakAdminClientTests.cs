@@ -1,3 +1,5 @@
+using UserManagement.Domain.Groups;
+
 namespace UserManagement.Api.Tests.Keycloak;
 
 /// <summary>
@@ -162,6 +164,42 @@ public sealed class KeycloakAdminClientTests(KeycloakContainerFixture fixture) :
         Assert.Contains("feature-b", effective);
 
         await fixture.Client.RemoveRoleFromUserAsync(userId, role.Id, Ct);
+        await fixture.Client.DeleteRoleAsync(role.Id, Ct);
+    }
+
+    [Fact]
+    public async Task GetUserBaseRoleAsync_reads_the_base_role_from_realm_role_membership()
+    {
+        var bobId = await fixture.GetUserIdAsync("bob", Ct);
+        var carolId = await fixture.GetUserIdAsync("carol", Ct);
+
+        Assert.Equal(BaseRole.ClientAdmin, await fixture.Client.GetUserBaseRoleAsync(bobId, Ct));
+        Assert.Equal(BaseRole.Client, await fixture.Client.GetUserBaseRoleAsync(carolId, Ct));
+    }
+
+    [Fact]
+    public async Task GetUserBaseRoleAsync_falls_back_to_Client_for_a_user_with_no_base_role()
+    {
+        // alice is deliberately provisioned without a base realm role — the guard must fail closed.
+        var aliceId = await fixture.GetUserIdAsync("alice", Ct);
+
+        Assert.Equal(BaseRole.Client, await fixture.Client.GetUserBaseRoleAsync(aliceId, Ct));
+    }
+
+    [Fact]
+    public async Task GetRoleMembersAsync_returns_the_users_currently_holding_the_role()
+    {
+        var role = await fixture.Client.CreateCompositeRoleAsync("holders-check-role", cancellationToken: Ct);
+        var bobId = await fixture.GetUserIdAsync("bob", Ct);
+
+        Assert.Empty(await fixture.Client.GetRoleMembersAsync(role.Id, Ct));
+
+        await fixture.Client.AssignRoleToUserAsync(bobId, role.Id, Ct);
+
+        var holders = await fixture.Client.GetRoleMembersAsync(role.Id, Ct);
+        Assert.Equal(bobId, Assert.Single(holders).UserId);
+
+        await fixture.Client.RemoveRoleFromUserAsync(bobId, role.Id, Ct);
         await fixture.Client.DeleteRoleAsync(role.Id, Ct);
     }
 }

@@ -42,6 +42,17 @@
       ]
     },
     {
+      "clientId": "user-management-app",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "user-management-secret",
+      "fullScopeAllowed": false
+    },
+    {
       "clientId": "other-app",
       "enabled": true,
       "publicClient": false,
@@ -53,7 +64,18 @@
     }
   ],
   "roles": {
+    "realm": [
+      { "name": "OperationAdmin" },
+      { "name": "ClientAdmin" },
+      { "name": "Client" }
+    ],
     "client": {
+      "user-management-app": [
+        { "name": "manage-groups" },
+        { "name": "manage-custom-roles" },
+        { "name": "view-audit-log" },
+        { "name": "manage-all-clients" }
+      ],
       "clm-app": [
         { "name": "feature-a" },
         { "name": "feature-b" }
@@ -90,6 +112,28 @@
       "requiredActions": [],
       "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
       "groups": ["/team-a"]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bob@example.test",
+      "firstName": "Bob",
+      "lastName": "Example",
+      "requiredActions": [],
+      "credentials": [{ "type": "password", "value": "bob", "temporary": false }],
+      "realmRoles": ["ClientAdmin"]
+    },
+    {
+      "username": "carol",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "carol@example.test",
+      "firstName": "Carol",
+      "lastName": "Example",
+      "requiredActions": [],
+      "credentials": [{ "type": "password", "value": "carol", "temporary": false }],
+      "realmRoles": ["Client"]
     },
     {
       "username": "service-account-admin-service",

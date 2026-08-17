@@ -1,3 +1,5 @@
+using UserManagement.Domain.Groups;
+
 namespace UserManagement.Infrastructure.Keycloak;
 
 /// <summary>
@@ -59,4 +61,14 @@ public interface IKeycloakAdminClient
 
     /// <summary>The role's composite client-role names for <paramref name="appClientId"/> (empty if it grants that app nothing).</summary>
     Task<IReadOnlyList<string>> GetRoleClientRolesAsync(string roleId, string appClientId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The user's base role, read from their realm-role membership. A user holding none of the
+    /// three base roles reads as <see cref="BaseRole.Client"/> — the lowest ceiling — so a
+    /// half-provisioned user fails closed rather than inheriting admin permissions (ticket 006).
+    /// </summary>
+    Task<BaseRole> GetUserBaseRoleAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Users currently holding the custom role, needed to re-check the escalation guard when a role's permissions widen.</summary>
+    Task<IReadOnlyList<KeycloakGroupMember>> GetRoleMembersAsync(string roleId, CancellationToken cancellationToken = default);
 }

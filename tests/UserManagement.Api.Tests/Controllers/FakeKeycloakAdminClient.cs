@@ -1,3 +1,4 @@
+using UserManagement.Domain.Groups;
 using UserManagement.Infrastructure.Keycloak;
 
 namespace UserManagement.Api.Tests.Controllers;
@@ -98,4 +99,16 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
     public Task<IReadOnlyList<string>> GetRoleClientRolesAsync(string roleId, string appClientId, CancellationToken cancellationToken = default)
         => Task.FromResult(RoleClientRoles.TryGetValue($"{roleId}:{appClientId}", out var roles) ? roles : []);
+
+    /// <summary>Keyed userId -> base role. Unlisted users read as Client, matching the real client's fail-closed default.</summary>
+    public Dictionary<string, BaseRole> UserBaseRoles { get; } = [];
+
+    public Task<BaseRole> GetUserBaseRoleAsync(string userId, CancellationToken cancellationToken = default)
+        => Task.FromResult(UserBaseRoles.TryGetValue(userId, out var role) ? role : BaseRole.Client);
+
+    /// <summary>Keyed roleId -> current holders.</summary>
+    public Dictionary<string, IReadOnlyList<KeycloakGroupMember>> RoleMembers { get; } = [];
+
+    public Task<IReadOnlyList<KeycloakGroupMember>> GetRoleMembersAsync(string roleId, CancellationToken cancellationToken = default)
+        => Task.FromResult(RoleMembers.TryGetValue(roleId, out var members) ? members : []);
 }

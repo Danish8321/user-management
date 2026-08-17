@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using UserManagement.Domain.Groups;
 
 namespace UserManagement.Infrastructure.Keycloak;
 
@@ -297,6 +298,38 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
             ?? [];
 
         return [.. roles.Select(r => new KeycloakRole(r.Id!, r.Name!))];
+    }
+
+    public async Task<BaseRole> GetUserBaseRoleAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var roles = await SendAsync<List<RoleRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/users/{userId}/role-mappings/realm/composite",
+            cancellationToken: cancellationToken) ?? [];
+
+        var names = roles.Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+
+        // Highest wins if a user somehow holds more than one; absence means Client (fail closed).
+        if (names.Contains(nameof(BaseRole.OperationAdmin)))
+        {
+            return BaseRole.OperationAdmin;
+        }
+
+        return names.Contains(nameof(BaseRole.ClientAdmin)) ? BaseRole.ClientAdmin : BaseRole.Client;
+    }
+
+    public async Task<IReadOnlyList<KeycloakGroupMember>> GetRoleMembersAsync(
+        string roleId, CancellationToken cancellationToken = default)
+    {
+        // Keycloak's holders endpoint is keyed by role *name*, so resolve the id first.
+        var role = await SendAsync<RoleRepresentation>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles-by-id/{roleId}", cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException($"No Keycloak role with id '{roleId}'.");
+
+        var members = await SendAsync<List<UserRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/roles/{Uri.EscapeDataString(role.Name!)}/users",
+            cancellationToken: cancellationToken) ?? [];
+
+        return [.. members.Select(m => new KeycloakGroupMember(m.Id!, m.Username!))];
     }
 
     public async Task<IReadOnlyList<KeycloakRole>> GetCustomRolesAsync(CancellationToken cancellationToken = default)
