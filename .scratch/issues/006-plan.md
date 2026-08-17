@@ -17,10 +17,11 @@ Files: `src/UserManagement.Domain/Audit/{AuditQuery,AuditReadService,AuditAccess
 Change: `AuditQuery` value object (optional `ClientId` filter, optional `Action`/`Target` filters, paging). `AuditReadService.ScopeToActor(BaseRole actingRole, string? actingClientId, AuditQuery requested)` returns the query the caller is actually allowed to run: Operation Admin gets it unchanged (may filter by any client or none); Client Admin gets `ClientId` forced to their own regardless of what they asked for (not a 403 — narrowing, matching story 19's "same trail filtered to my own client"); a `Client` base-role user is rejected outright (`AuditAccessDeniedException`), since no story grants them audit reads.
 Verify: `dotnet test --filter AuditReadServiceTests` — **6/6 passed**. Full `dotnet test` — **87/87 passed**, no regression. Task 1 done and verified 2026-08-17.
 
-### 2. Audit query persistence (infrastructure)
+### 2. Audit query persistence (infrastructure) — DONE
 Files: `src/UserManagement.Domain/Audit/IAuditReader.cs`, `src/UserManagement.Infrastructure/Audit/EfAuditReader.cs`, `tests/UserManagement.Api.Tests/Audit/EfAuditReaderTests.cs`.
 Change: `IAuditReader.QueryAsync(AuditQuery, ct)` returning newest-first page of `AuditEvent`. `EfAuditReader` translates the query to EF (`Where` on ClientId/Action/Target when set, `OrderByDescending(Timestamp)`, `Skip`/`Take`). Reader is separate from `IAuditLogger` (append-only writer) rather than widening it — the two have different consumers and the writer's single-method surface is deliberate.
-Verify: `dotnet test --filter EfAuditReaderTests` green against real Postgres (Testcontainers), mirroring `EfAuditLoggerTests`' existing pattern.
+Null filters are skipped rather than compared against null, so an unfiltered read still returns client-less events.
+Verify: `dotnet test --filter EfAuditReaderTests` against real Postgres (Testcontainers) — **7/7 passed**. Full `dotnet test` — **94/94 passed**, no regression. Task 2 done and verified 2026-08-17.
 
 ### 3. Audit read API
 Files: `src/UserManagement.Api/Controllers/AuditController.cs`, `src/UserManagement.Api/Dtos/AuditDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/AuditControllerTests.cs`.
@@ -39,7 +40,7 @@ Verify: `dotnet test --filter AuditTrailE2ETests` green; full `dotnet test` gree
 
 ## Progress
 - [x] 1. Audit read scoping rule (domain)
-- [ ] 2. Audit query persistence (infrastructure)
+- [x] 2. Audit query persistence (infrastructure)
 - [ ] 3. Audit read API
 - [ ] 4. Angular audit log UI
 - [ ] 5. E2E: audit trail through real mutations
