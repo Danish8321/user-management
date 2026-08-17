@@ -4,6 +4,49 @@
  */
 
 export interface paths {
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    clientId?: string;
+                    action?: string;
+                    target?: string;
+                    skip?: number | string;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuditEventResponse"][];
+                        "application/json": components["schemas"]["AuditEventResponse"][];
+                        "text/json": components["schemas"]["AuditEventResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/custom-roles": {
         parameters: {
             query?: never;
@@ -623,6 +666,18 @@ export interface components {
         AssignRoleToUserRequest: {
             userId: string;
             clientId: string;
+        };
+        AuditEventResponse: {
+            /** Format: uuid */
+            id: string;
+            actor: string;
+            target: string;
+            action: string;
+            before: null | string;
+            after: null | string;
+            /** Format: date-time */
+            timestamp: string;
+            clientId: null | string;
         };
         BulkAddMembersRequest: {
             members: components["schemas"]["AddMemberRequest"][];

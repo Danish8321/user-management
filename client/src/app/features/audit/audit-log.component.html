@@ -1,0 +1,58 @@
+<section class="audit-log">
+  <h2>Audit trail</h2>
+
+  <form [formRoot]="filterForm" (submit)="applyFilters()">
+    <label>
+      Client
+      <input [formField]="filterForm.clientId" />
+    </label>
+    <label>
+      Action
+      <input [formField]="filterForm.action" />
+    </label>
+    <button type="submit">Apply filters</button>
+  </form>
+
+  @if (isLoading()) {
+    <p>Loading audit trail...</p>
+  } @else if (loadError()) {
+    <p class="error" role="alert">Could not load the audit trail.</p>
+  }
+
+  <table>
+    <caption>
+      Newest events first
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">When</th>
+        <th scope="col">Actor</th>
+        <th scope="col">Action</th>
+        <th scope="col">Target</th>
+        <th scope="col">Client</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (event of events(); track event.id) {
+        <tr>
+          <td>{{ event.timestamp }}</td>
+          <td>{{ event.actor }}</td>
+          <td>{{ event.action }}</td>
+          <td>{{ event.target }}</td>
+          <td>{{ event.clientId ?? '-' }}</td>
+        </tr>
+      } @empty {
+        @if (!isLoading()) {
+          <tr class="empty">
+            <td colspan="5">No audit events.</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+
+  <nav class="paging">
+    <button type="button" [disabled]="isFirstPage()" (click)="previousPage()">Previous</button>
+    <button type="button" [disabled]="isLastPage()" (click)="nextPage()">Next</button>
+  </nav>
+</section>

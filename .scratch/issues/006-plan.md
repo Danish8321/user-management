@@ -29,10 +29,11 @@ Change: `GET /audit?clientId=&action=&target=&skip=&take=` — runs the caller's
 `take` is clamped to 1..200 so no caller can drain the whole trail in one request.
 Verify: `dotnet test --filter AuditControllerTests` — **8/8 passed**, including the Client-Admin-narrowed-not-403 case (asserted on the query the reader was actually handed). Full `dotnet test` — **102/102 passed**, no regression. Task 3 done and verified 2026-08-17.
 
-### 4. Angular: audit log UI
+### 4. Angular: audit log UI — DONE
 Files: `client/src/app/features/audit/{audit-log.component,audit-log.component.spec}.ts` (+html/scss), `client/src/app/features/audit/audit.service.ts`, `client/src/app/api-types.ts` (regenerate), `client/src/app/app.routes.ts` (lazy `audit` route).
 Change: `httpResource()` list with filter inputs (client, action), newest-first table, paging. Angular 22 best practices from the start (signals, `input()`/`computed()`, Signal Forms for filters, `@Service()`, native control flow, labelled inputs). Regenerate client types from the task-3 contract in the same commit (seam discipline).
-Verify: `ng lint` clean, `ng test --watch=false` green.
+No `audit.service.ts` was written after all: every audit endpoint is a read, reads go through `httpResource()` at the call site, and a service would only have forwarded the same URL. Applied filters are held in a signal separate from the form model so typing doesn't refetch per keystroke, and changing filters resets paging to the first page.
+Verify: `.claude/scripts/check.sh` — **OK**: `ng lint` "All files pass linting", `ng test` **27/27 passed** (5 new), backend `dotnet test` **102/102 passed**. Types regenerated from the live task-3 contract in the same commit. Task 4 done and verified 2026-08-17.
 
 ### 5. End-to-end integration test
 Files: `tests/UserManagement.Api.Tests/EndToEnd/AuditTrailE2ETests.cs` (reuses `EndToEndFixture`).
@@ -43,5 +44,5 @@ Verify: `dotnet test --filter AuditTrailE2ETests` green; full `dotnet test` gree
 - [x] 1. Audit read scoping rule (domain)
 - [x] 2. Audit query persistence (infrastructure)
 - [x] 3. Audit read API
-- [ ] 4. Angular audit log UI
+- [x] 4. Angular audit log UI
 - [ ] 5. E2E: audit trail through real mutations

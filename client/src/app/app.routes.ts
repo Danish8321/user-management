@@ -11,4 +11,9 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/roles/custom-role-list.component').then((m) => m.CustomRoleListComponent),
   },
+  {
+    path: 'audit',
+    loadComponent: () =>
+      import('./features/audit/audit-log.component').then((m) => m.AuditLogComponent),
+  },
 ];
