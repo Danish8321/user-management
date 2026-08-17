@@ -18,11 +18,28 @@
       "publicClient": false,
       "serviceAccountsEnabled": false,
       "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
+      "directAccessGrantsEnabled": true,
       "clientAuthenticatorType": "client-secret",
       "secret": "clm-secret",
       "defaultRoles": [],
-      "protocolMappers": []
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "clm-app client roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "clm-app",
+            "claim.name": "resource_access.${client_id}.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "other-app",
@@ -67,6 +84,10 @@
       "username": "alice",
       "enabled": true,
       "emailVerified": true,
+      "email": "alice@example.test",
+      "firstName": "Alice",
+      "lastName": "Example",
+      "requiredActions": [],
       "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
       "groups": ["/team-a"]
     },

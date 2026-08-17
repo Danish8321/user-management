@@ -62,6 +62,37 @@ public sealed class KeycloakContainerFixture : IAsyncLifetime
             ?? throw new InvalidOperationException($"No Keycloak user found with username '{username}'.");
     }
 
+    /// <summary>
+    /// Test-only password-grant login, used to inspect what a real consuming app's token actually
+    /// carries (story 11). Requires directAccessGrantsEnabled on the client in the realm export.
+    /// </summary>
+    public async Task<string> GetUserTokenAsync(
+        string username, string password, string clientId, string clientSecret, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "realms/test/protocol/openid-connect/token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["client_id"] = clientId,
+                ["client_secret"] = clientSecret,
+                ["username"] = username,
+                ["password"] = password,
+            })
+        };
+
+        using var response = await _http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            // Keycloak explains password-grant refusals in the body only; the status alone is unusable.
+            var error = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException($"Password grant for '{username}' on '{clientId}' failed ({(int)response.StatusCode}): {error}");
+        }
+
+        var token = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: cancellationToken);
+        return token?.AccessToken ?? throw new InvalidOperationException("Empty token response.");
+    }
+
     private async Task<string> GetAdminTokenAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "realms/test/protocol/openid-connect/token")
