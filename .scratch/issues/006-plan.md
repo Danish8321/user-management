@@ -23,10 +23,11 @@ Change: `IAuditReader.QueryAsync(AuditQuery, ct)` returning newest-first page of
 Null filters are skipped rather than compared against null, so an unfiltered read still returns client-less events.
 Verify: `dotnet test --filter EfAuditReaderTests` against real Postgres (Testcontainers) — **7/7 passed**. Full `dotnet test` — **94/94 passed**, no regression. Task 2 done and verified 2026-08-17.
 
-### 3. Audit read API
+### 3. Audit read API — DONE
 Files: `src/UserManagement.Api/Controllers/AuditController.cs`, `src/UserManagement.Api/Dtos/AuditDtos.cs`, `tests/UserManagement.Api.Tests/Controllers/AuditControllerTests.cs`.
 Change: `GET /audit?clientId=&action=&target=&skip=&take=` — runs the caller's requested query through `AuditReadService.ScopeToActor` first, then `IAuditReader`. Returns `AuditEventResponse` (never the raw entity). Client Admin's response is silently narrowed to their own client; a `Client`-role caller gets 403. Registers `IAuditReader` in `Program.cs` DI.
-Verify: `dotnet test --filter AuditControllerTests` green — must include a test proving a Client Admin asking for another client's events gets only their own back, not a 403 and not the other client's data.
+`take` is clamped to 1..200 so no caller can drain the whole trail in one request.
+Verify: `dotnet test --filter AuditControllerTests` — **8/8 passed**, including the Client-Admin-narrowed-not-403 case (asserted on the query the reader was actually handed). Full `dotnet test` — **102/102 passed**, no regression. Task 3 done and verified 2026-08-17.
 
 ### 4. Angular: audit log UI
 Files: `client/src/app/features/audit/{audit-log.component,audit-log.component.spec}.ts` (+html/scss), `client/src/app/features/audit/audit.service.ts`, `client/src/app/api-types.ts` (regenerate), `client/src/app/app.routes.ts` (lazy `audit` route).
@@ -41,6 +42,6 @@ Verify: `dotnet test --filter AuditTrailE2ETests` green; full `dotnet test` gree
 ## Progress
 - [x] 1. Audit read scoping rule (domain)
 - [x] 2. Audit query persistence (infrastructure)
-- [ ] 3. Audit read API
+- [x] 3. Audit read API
 - [ ] 4. Angular audit log UI
 - [ ] 5. E2E: audit trail through real mutations

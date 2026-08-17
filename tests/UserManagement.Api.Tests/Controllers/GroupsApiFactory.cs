@@ -12,6 +12,7 @@ public sealed class GroupsApiFactory : WebApplicationFactory<Program>
 {
     public FakeKeycloakAdminClient Keycloak { get; } = new();
     public FakeAuditLogger Audit { get; } = new();
+    public FakeAuditReader AuditReader { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -21,6 +22,8 @@ public sealed class GroupsApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IKeycloakAdminClient>(Keycloak);
             services.RemoveAll<IAuditLogger>();
             services.AddSingleton<IAuditLogger>(Audit);
+            services.RemoveAll<IAuditReader>();
+            services.AddSingleton<IAuditReader>(AuditReader);
         });
     }
 }

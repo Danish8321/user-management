@@ -22,6 +22,7 @@ builder.Services.AddDbContext<AuditDbContext>(options =>
         ?? Environment.GetEnvironmentVariable("AUDIT_DB_CONNECTION")
         ?? throw new InvalidOperationException("No audit DB connection string configured (ConnectionStrings:AuditDb or AUDIT_DB_CONNECTION).")));
 builder.Services.AddScoped<IAuditLogger, EfAuditLogger>();
+builder.Services.AddScoped<IAuditReader, EfAuditReader>();
 
 var app = builder.Build();
 
