@@ -1,0 +1,27 @@
+<section class="admin-app-permissions">
+  <h3>Admin app permissions</h3>
+
+  <ul>
+    @for (permission of catalog(); track permission) {
+      <li>
+        <label>
+          <input
+            type="checkbox"
+            [checked]="selected().includes(permission)"
+            (change)="toggle(permission)"
+          />
+          {{ permission }}
+        </label>
+      </li>
+    }
+  </ul>
+
+  <button type="button" (click)="assign()">Assign permissions</button>
+
+  @if (assignError()) {
+    <p class="error" role="alert">{{ assignError() }}</p>
+  }
+  @if (assignSucceeded()) {
+    <p class="success" role="status">Permissions assigned.</p>
+  }
+</section>

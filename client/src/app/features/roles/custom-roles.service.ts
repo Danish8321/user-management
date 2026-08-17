@@ -6,6 +6,7 @@ export type CustomRoleResponse = components['schemas']['CustomRoleResponse'];
 export type CreateCustomRoleRequest = components['schemas']['CreateCustomRoleRequest'];
 export type AssignRoleFeaturesRequest = components['schemas']['AssignRoleFeaturesRequest'];
 export type AssignRoleToUserRequest = components['schemas']['AssignRoleToUserRequest'];
+export type AdminAppPermissionsResponse = components['schemas']['AdminAppPermissionsResponse'];
 
 /** Mutation endpoints only — reads use httpResource() directly at the call site (see CustomRoleListComponent). */
 @Service()

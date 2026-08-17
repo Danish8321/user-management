@@ -18,6 +18,7 @@
       @if (selectedRole()?.id === role.id) {
         <li>
           <app-user-role-assignment [roleId]="role.id" />
+          <app-admin-app-permissions [roleId]="role.id" />
         </li>
       }
     } @empty {

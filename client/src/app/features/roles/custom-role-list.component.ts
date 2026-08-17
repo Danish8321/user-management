@@ -3,10 +3,11 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormField, FormRoot, form, required } from '@angular/forms/signals';
 import { CustomRoleResponse, CustomRolesService } from './custom-roles.service';
 import { UserRoleAssignmentComponent } from './user-role-assignment.component';
+import { AdminAppPermissionsComponent } from './admin-app-permissions.component';
 
 @Component({
   selector: 'app-custom-role-list',
-  imports: [FormField, FormRoot, UserRoleAssignmentComponent],
+  imports: [FormField, FormRoot, UserRoleAssignmentComponent, AdminAppPermissionsComponent],
   templateUrl: './custom-role-list.component.html',
   styleUrl: './custom-role-list.component.scss',
 })

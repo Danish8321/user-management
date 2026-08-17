@@ -42,10 +42,11 @@ Change: on assignment, compare the role's current admin-app permissions against 
 Both guards read the ceiling from Keycloak, never from the request body (ticket 006) — a caller-supplied ceiling is forgeable.
 Verify: `dotnet test --filter CustomRolesControllerTests` — **13/13 passed** (6 new, 3 of them red first). `.claude/scripts/check.sh` — **OK** (backend 124/124, client 27/27, lint clean).
 
-### 5. Expose the catalog and wire the UI
+### 5. Expose the catalog and wire the UI — DONE
 Files: `src/UserManagement.Api/Controllers/AdminAppController.cs`, `src/UserManagement.Api/Dtos/AdminAppDtos.cs`, `client/src/app/features/roles/*`, `client/src/app/api-types.ts` (regenerate).
 Change: `GET /admin-app/permissions` returning the admin app's client id and its permission catalog, so the custom-role UI can offer permission checkboxes without hardcoding either. UI: assign admin-app permissions to a custom role, surfacing the 403 when the guard rejects it.
-Verify: `.claude/scripts/check.sh` OK.
+New `AdminAppPermissionsComponent`: loads the catalog via httpResource, checkboxes, reuses existing `CustomRolesService.assignFeatures` (admin app's own client id is just another `appClientId`) — no new service method needed. Mounted next to the existing per-role Assign panel.
+Verify: `dotnet test --filter AdminAppControllerTests` — 1/1 passed. `ng test` — 30/30 passed (3 new). `.claude/scripts/check.sh` — **OK** (backend 125/125, client 30/30, lint clean).
 
 ### 6. End-to-end escalation test
 Files: `tests/UserManagement.Api.Tests/EndToEnd/CustomRoleAccessE2ETests.cs` (extend).
@@ -57,5 +58,5 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests`; full `.claude/scripts/c
 - [x] 2. Admin app registered as a Keycloak client
 - [x] 3. Keycloak reads: base role, role holders
 - [x] 4. Guard wired into both mutation paths
-- [ ] 5. Catalog endpoint + UI
+- [x] 5. Catalog endpoint + UI
 - [ ] 6. E2E escalation test
