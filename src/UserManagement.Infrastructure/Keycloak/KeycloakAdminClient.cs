@@ -26,12 +26,7 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
     {
         var kcClientId = await ResolveClientUuidAsync(appClientId, cancellationToken);
 
-        var tree = await SendAsync<List<GroupRepresentation>>(
-            HttpMethod.Get, $"admin/realms/{_options.Realm}/groups?briefRepresentation=false", cancellationToken: cancellationToken)
-            ?? [];
-
-        var flattened = new List<GroupRepresentation>();
-        Flatten(tree, flattened);
+        var flattened = await FetchAllGroupsAsync(cancellationToken);
 
         var result = new List<KeycloakGroup>();
         foreach (var group in flattened)
@@ -223,7 +218,7 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
             HttpMethod.Get, $"admin/realms/{_options.Realm}/roles/{Uri.EscapeDataString(name)}", cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException($"Role '{name}' was created but could not be re-read.");
 
-        return new KeycloakRole(created.Id!, created.Name!);
+        return new KeycloakRole(created.Id!, created.Name!, created.Attributes);
     }
 
     public async Task DeleteRoleAsync(string roleId, CancellationToken cancellationToken = default)
@@ -363,15 +358,40 @@ public sealed class KeycloakAdminClient : IKeycloakAdminClient
         return match.Id!;
     }
 
-    private static void Flatten(IEnumerable<GroupRepresentation> groups, List<GroupRepresentation> into)
+    /// <summary>
+    /// Recursively collects every group in the realm. Keycloak's <c>/groups</c> endpoint no
+    /// longer nests <c>subGroups</c> in the response (changed for scalability in newer server
+    /// versions) — falls back to <c>/groups/{id}/children</c> per group when that's the case, so
+    /// this stays correct against Keycloak 26 without breaking older servers that still nest.
+    /// </summary>
+    private async Task<List<GroupRepresentation>> FetchAllGroupsAsync(CancellationToken cancellationToken)
     {
-        foreach (var group in groups)
+        var topLevel = await SendAsync<List<GroupRepresentation>>(
+            HttpMethod.Get, $"admin/realms/{_options.Realm}/groups?briefRepresentation=false", cancellationToken: cancellationToken)
+            ?? [];
+
+        var all = new List<GroupRepresentation>();
+        foreach (var group in topLevel)
         {
-            into.Add(group);
-            if (group.SubGroups is { Count: > 0 })
-            {
-                Flatten(group.SubGroups, into);
-            }
+            all.Add(group);
+            await CollectChildrenAsync(group, all, cancellationToken);
+        }
+
+        return all;
+    }
+
+    private async Task CollectChildrenAsync(GroupRepresentation parent, List<GroupRepresentation> into, CancellationToken cancellationToken)
+    {
+        var children = parent.SubGroups is { Count: > 0 }
+            ? parent.SubGroups
+            : await SendAsync<List<GroupRepresentation>>(
+                HttpMethod.Get, $"admin/realms/{_options.Realm}/groups/{parent.Id}/children?briefRepresentation=false",
+                cancellationToken: cancellationToken) ?? [];
+
+        foreach (var child in children)
+        {
+            into.Add(child);
+            await CollectChildrenAsync(child, into, cancellationToken);
         }
     }
 

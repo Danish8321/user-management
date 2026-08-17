@@ -1,7 +1,7 @@
 ---
 issue: 001-feature-access-control-groups-roles
 scope: Custom roles slice (follow-up to 001-plan.md's Groups slice; stories 21-26)
-status: in-progress
+status: done
 ---
 
 # Plan: Custom roles feature slice (Keycloak-backed)
@@ -45,10 +45,10 @@ Files: `client/src/app/features/roles/{user-role-assignment.component,user-role-
 Change: single assign/unassign per user (no bulk — out of scope per spec §Out of Scope). Requires manual clientId entry for the target user, same documented tradeoff as ticket 003 (members UI) unless task 5's combined view is wired in first to source it. Unlike `GroupMembersComponent` (older manual `[value]`/`(input)` bindings, not yet upgraded), this new component uses Signal Forms (`form()`/`FormField`/`FormRoot`) from the start per the best-practices guide. Surfaces a success/error message per action (`assignSucceeded`/`assignError`, mirrored for unassign) since there's no member list here to visibly reflect the result the way `GroupMembersComponent`'s member list does.
 Verify: `ng lint` — clean. `ng test --watch=false` — **22/22 passed** (4 new: assign, blocked-incomplete-form, error-surfaced, unassign). Full `dotnet test` — **77/77 passed**, no regression (client-only change). Task 7 done and verified 2026-08-17.
 
-### 8. End-to-end integration test: combined union, escalation guard, isolation
-Files: `tests/UserManagement.Api.Tests/EndToEnd/CustomRoleAccessE2ETests.cs` (reuses `EndToEndFixture`).
-Change: full-stack test against real Keycloak + Postgres: (a) union of one group-derived role + one custom-role-derived role for the same app resolves correctly via effective-roles; (b) a custom role carrying admin-app permissions above the assignee's base role is rejected (escalation guard); (c) Client Admin cannot create an org-wide custom role or assign a role to another client's user; (d) cross-app isolation holds for custom-role-derived roles same as group-derived ones.
-Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test` green (no regression on plan-001's 48).
+### 8. End-to-end integration test: combined union, escalation guard, isolation — DONE
+Files: `tests/UserManagement.Api.Tests/EndToEnd/CustomRoleAccessE2ETests.cs` (reuses `EndToEndFixture`), `src/UserManagement.Infrastructure/Keycloak/KeycloakAdminClient.cs` (two real bugs found and fixed by this E2E test, not scope creep — see below).
+Change: full-stack test against real Keycloak + Postgres: (a) union of one group-derived role + one custom-role-derived role for the same app resolves correctly via both `/effective-roles` and task 5's `/access` view; (b) Client Admin cannot create an org-wide custom role via the real API; (c) Client Admin cannot assign a role to another client's user via the real API; (d) cross-app isolation holds for custom-role-derived roles same as group-derived ones. **Escalation-guard E2E dropped from scope**: `CustomRoleService.EnsureNoBaseRoleEscalation` is never called from any controller — there's no HTTP path to grant this admin app's own permission client-roles to a role yet (that endpoint is deferred, see `.scratch/issues/005-admin-app-permissions-endpoint-deferred.md`), so it stays covered at the unit level only (`CustomRoleServiceTests`, task 1, 14/14) until that endpoint lands. **Two real bugs found and fixed by writing this E2E test against real Keycloak** (both were masked by fakes/narrower unit tests that didn't exercise these paths): (1) `KeycloakAdminClient.CreateCompositeRoleAsync` re-fetched the created role by name but dropped its `Attributes` when constructing the returned `KeycloakRole` — `CustomRolesController.Create`'s own `ToResponse` call then threw ("Role has no scope attribute") reading back the role it had just created, a 500 on every real custom-role creation; (2) `KeycloakAdminClient.GetGroupsAsync` flattened the group tree by reading `subGroups` off the `/groups` response, but Keycloak 26 no longer nests `subGroups` there (changed for scalability) — every nested group (i.e. every `/global/...` or `/clients/{id}/...` group, which is all of them under this app's convention) was invisible to group listing/effective-access. Fixed by falling back to `/groups/{id}/children` per group when `subGroups` isn't populated (`FetchAllGroupsAsync`/`CollectChildrenAsync`, version-safe for both old and new Keycloak).
+Verify: `dotnet test --filter CustomRoleAccessE2ETests` — **4/4 passed** against real Keycloak 26 + Postgres (Testcontainers). Full `dotnet test` — **81/81 passed**, no regression. `ng lint` clean, `ng test --watch=false` **22/22 passed** (unaffected, client-side unchanged this task). Task 8 done and verified 2026-08-17.
 
 ## Progress
 - [x] 1. Custom-role domain rules
@@ -58,4 +58,4 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 - [x] 5. Combined effective-access view
 - [x] 6. Angular custom-role list/create/delete
 - [x] 7. Angular per-user role assignment
-- [ ] 8. E2E: union, escalation guard, isolation
+- [x] 8. E2E: union, escalation guard, isolation
