@@ -1,7 +1,7 @@
 ---
 issue: 001-feature-access-control-groups-roles
 scope: Audit trail read slice (stories 18, 19) — follow-up to 001-plan.md (Groups) and 004-plan.md (Custom roles)
-status: in-progress
+status: done
 ---
 
 # Plan: Audit trail read slice
@@ -35,14 +35,15 @@ Change: `httpResource()` list with filter inputs (client, action), newest-first 
 No `audit.service.ts` was written after all: every audit endpoint is a read, reads go through `httpResource()` at the call site, and a service would only have forwarded the same URL. Applied filters are held in a signal separate from the form model so typing doesn't refetch per keystroke, and changing filters resets paging to the first page.
 Verify: `.claude/scripts/check.sh` — **OK**: `ng lint` "All files pass linting", `ng test` **27/27 passed** (5 new), backend `dotnet test` **102/102 passed**. Types regenerated from the live task-3 contract in the same commit. Task 4 done and verified 2026-08-17.
 
-### 5. End-to-end integration test
+### 5. End-to-end integration test — DONE
 Files: `tests/UserManagement.Api.Tests/EndToEnd/AuditTrailE2ETests.cs` (reuses `EndToEndFixture`).
 Change: full-stack against real Keycloak + Postgres: perform real mutations through the API (create group, create custom role, assign role), then read `/audit` back and assert one event per action with correct actor/target/action; assert a Client Admin's read is narrowed to their own client's events only.
-Verify: `dotnet test --filter AuditTrailE2ETests` green; full `dotnet test` green (no regression on the current 81).
+Nothing in the test writes audit rows directly — if a controller stops logging, the test fails, which is the point. Unlike task 8 of plan-004, this one found no production bug: the read path was already exercised end to end by the task-3 controller tests, and only the logging-side wiring was new to it.
+Verify: `dotnet test --filter AuditTrailE2ETests` — **5/5 passed** against real Keycloak + Postgres. `.claude/scripts/check.sh` — **OK**: `dotnet test` **107/107 passed**, `ng lint` clean, `ng test` **27/27 passed**. Task 5 done and verified 2026-08-17.
 
 ## Progress
 - [x] 1. Audit read scoping rule (domain)
 - [x] 2. Audit query persistence (infrastructure)
 - [x] 3. Audit read API
 - [x] 4. Angular audit log UI
-- [ ] 5. E2E: audit trail through real mutations
+- [x] 5. E2E: audit trail through real mutations
