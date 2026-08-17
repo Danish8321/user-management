@@ -6,4 +6,9 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/groups/group-list.component').then((m) => m.GroupListComponent),
   },
+  {
+    path: 'custom-roles',
+    loadComponent: () =>
+      import('./features/roles/custom-role-list.component').then((m) => m.CustomRoleListComponent),
+  },
 ];

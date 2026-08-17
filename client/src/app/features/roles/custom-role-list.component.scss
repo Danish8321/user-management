@@ -1,0 +1,28 @@
+.custom-role-list {
+  ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+  }
+
+  .scope {
+    color: #666;
+    font-family: monospace;
+  }
+
+  .empty {
+    color: #999;
+  }
+
+  form {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+}

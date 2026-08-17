@@ -1,0 +1,40 @@
+<section class="custom-role-list">
+  <h2>Custom roles</h2>
+
+  @if (isLoading()) {
+    <p>Loading custom roles...</p>
+  } @else if (loadError()) {
+    <p class="error" role="alert">Could not load custom roles.</p>
+  }
+
+  <ul>
+    @for (role of roles(); track role.id) {
+      <li>
+        <span>{{ role.name }}</span>
+        <span class="scope">{{ role.clientId ?? 'Global' }}</span>
+        <button type="button" (click)="deleteRole(role)">Delete</button>
+      </li>
+    } @empty {
+      @if (!isLoading()) {
+        <li class="empty">No custom roles yet.</li>
+      }
+    }
+  </ul>
+
+  <form [formRoot]="createForm" (submit)="createRole()">
+    <label>
+      Role name
+      <input [formField]="createForm.name" />
+    </label>
+    @if (createForm.name().touched() && createForm.name().invalid()) {
+      <p class="error" role="alert">{{ createForm.name().errors()[0].message }}</p>
+    }
+    @if (canCreateGlobal()) {
+      <label>
+        <input type="checkbox" [formField]="createForm.global" />
+        Global
+      </label>
+    }
+    <button type="submit">Create</button>
+  </form>
+</section>

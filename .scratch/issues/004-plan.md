@@ -35,10 +35,10 @@ Files: `src/UserManagement.Api/Controllers/UserAccessController.cs`, `src/UserMa
 Change: `GET apps/{appClientId}/users/{userId}/access` — returns groups the user belongs to filtered to ones carrying a role-mapping for this app (`GetUserGroupsAsync` ∩ `GetGroupsAsync(appClientId)`) + custom roles the user holds filtered to ones granting this app anything (`GetUserRolesAsync` filtered via new `GetRoleClientRolesAsync(roleId, appClientId)`, non-empty) + the resulting effective client-role union (reuses task 4's `GetEffectiveClientRolesAsync`), in one response (story 7, 26). Admin-only: no extra role gate added — `ActingUserMiddleware` already 401s without `X-Role` on any route that isn't `/effective-roles`, and this endpoint follows the existing unrestricted-read precedent set by `GroupsController`/`CustomRolesController`'s list endpoints (no story specifies a Client-Admin-only-sees-own-client restriction on this read, so none was invented). `GetEffectiveClientRolesAsync` refactored to call the new `GetUserGroupsAsync` instead of duplicating the group-fetch inline (no behavior change).
 Verify: `dotnet test --filter UserAccessControllerTests` — **3/3 passed** (fakes, same style as `CustomRolesControllerTests`). Full `dotnet test` — **77/77 passed**, no regression. Task 5 done and verified 2026-08-16.
 
-### 6. Angular: custom-role list/create/delete UI
-Files: `client/src/app/features/roles/{custom-role-list.component,custom-role-list.component.spec}.ts` (+html/scss), `client/src/app/features/roles/custom-roles.service.ts`.
-Change: mirrors `group-list.component` — `httpResource()` list, create form (Global toggle gated by `!isClientAdmin()`), delete. Generate client types from the task-3 OpenAPI contract in the same commit (seam discipline).
-Verify: `ng test --watch=false` green, `ng lint` clean.
+### 6. Angular: custom-role list/create/delete UI — DONE
+Files: `client/src/app/features/roles/{custom-role-list.component,custom-role-list.component.spec}.ts` (+html/scss), `client/src/app/features/roles/custom-roles.service.ts`, `client/src/app/api-types.ts` (regenerated), `client/src/app/app.routes.ts` (new `custom-roles` lazy route).
+Change: mirrors `group-list.component` from the start (Angular 22 best practices applied directly, not as a follow-up pass this time): `httpResource()` for the list read, `input()`/`computed()` for `isClientAdmin`/`callerClientId`/`canCreateGlobal`, Signal Forms (`form()`/`FormField`/`FormRoot`) for the create form, `@Service()` decorator (not `@Injectable({providedIn:'root'})`), native `@if`/`@for` control flow, labelled inputs (WCAG AA). List isn't app-scoped in the API (task 3's route is `custom-roles`, not app-nested), so the component takes no `appClientId` input, unlike `GroupListComponent`. `CustomRolesService` also carries `assignFeatures`/`assignToUser`/`unassignFromUser` wrappers now (used by task 7). Regenerated `api-types.ts` against the Api's live `/openapi/v1.json` (had to run the Api with `ASPNETCORE_ENVIRONMENT=Development` — the dev-only OpenAPI doc 404s under the default `Production` env — verified via `mcp__angular-cli__get_best_practices` guide and confirmed against `list_projects`' `frameworkVersion: 22`).
+Verify: `ng lint` — clean. `ng test --watch=false` — **18/18 passed** (4 new: load/create/delete/hide-Global, same shape as `GroupListComponent`'s spec). Full `dotnet test` — **77/77 passed**, no regression (types regeneration and route addition are client-only). Task 6 done and verified 2026-08-17.
 
 ### 7. Angular: per-user role assignment UI
 Files: `client/src/app/features/roles/{user-role-assignment.component,user-role-assignment.component.spec}.ts` (+html/scss).
@@ -56,6 +56,6 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests` green; full `dotnet test
 - [x] 3. Custom-role CRUD + assignment API
 - [x] 4. Union effective-roles (groups + custom roles)
 - [x] 5. Combined effective-access view
-- [ ] 6. Angular custom-role list/create/delete
+- [x] 6. Angular custom-role list/create/delete
 - [ ] 7. Angular per-user role assignment
 - [ ] 8. E2E: union, escalation guard, isolation
