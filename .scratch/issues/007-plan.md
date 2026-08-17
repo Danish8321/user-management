@@ -1,7 +1,7 @@
 ---
 issue: 001-feature-access-control-groups-roles
 scope: Token claim delivery + consuming-app onboarding (stories 11, 20) — closes the last unbuilt stories of issue 001
-status: in-progress
+status: done
 ---
 
 # Plan: Token claims and consuming-app onboarding
@@ -23,12 +23,13 @@ Files: `tests/UserManagement.Api.Tests/Keycloak/TokenClaimsTests.cs`.
 Change: extend the test to prove the token claim matches what the live API reports — grant a feature through a custom role as well as a group, then assert the token's claim and `GET /apps/clm-app/users/{id}/effective-roles` agree. This is story 24's union guarantee held to the token path, which is the one place it was never checked.
 Verify: covered by the same `TokenClaimsTests` run above — the union test asserts the token claim and `GetEffectiveClientRolesAsync` return the identical set (`feature-a` from a group, `feature-b` from a custom role).
 
-### 3. Consuming-app onboarding document
+### 3. Consuming-app onboarding document — DONE
 Files: `docs/onboarding-a-consuming-app.md`.
 Change: the story-20 pattern, written from the configuration this slice just proved: register the app as a Keycloak client, define feature client-roles on it, add the client-role protocol mapper, then manage access through this app's group/custom-role endpoints and read it back via token claim or the live `effective-roles` endpoint. Includes the exact mapper config and a worked `clm-app` example, and states the isolation rule (a mapper must emit only its own client's roles).
-Verify: `.claude/scripts/check.sh` OK (no code change; documented config must match the realm export the tests actually run).
+Every config value in the doc is the one realm-export.json actually uses, and the doc names the two TokenClaimsTests cases that hold it true. Endpoint table checked against the real routes (bulk add is `members:bulk`).
+Verify: `.claude/scripts/check.sh` — **OK**: `dotnet test` **110/110**, `ng lint` clean, `ng test` **27/27**. Task 3 done and verified 2026-08-17.
 
 ## Progress
 - [x] 1. Protocol mapper + token claim test
 - [x] 2. Token claim matches the live API
-- [ ] 3. Onboarding document
+- [x] 3. Onboarding document
