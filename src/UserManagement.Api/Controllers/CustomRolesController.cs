@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using UserManagement.Api.Auth;
 using UserManagement.Api.Dtos;
 using UserManagement.Domain.Audit;
@@ -15,8 +16,14 @@ namespace UserManagement.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("custom-roles")]
-public sealed class CustomRolesController(IActingUserAccessor actingUser, IKeycloakAdminClient keycloak, IAuditLogger audit) : ControllerBase
+public sealed class CustomRolesController(
+    IActingUserAccessor actingUser,
+    IKeycloakAdminClient keycloak,
+    IAuditLogger audit,
+    IOptions<KeycloakOptions> keycloakOptions) : ControllerBase
 {
+    private string AdminAppClientId => keycloakOptions.Value.AdminAppClientId;
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<CustomRoleResponse>>> List(CancellationToken cancellationToken)
     {
@@ -84,6 +91,26 @@ public sealed class CustomRolesController(IActingUserAccessor actingUser, IKeycl
             return Denied(ex.Message);
         }
 
+        if (appClientId == AdminAppClientId)
+        {
+            // Widening a role's admin permissions escalates everyone already holding it, so the
+            // ceiling is re-checked against every current holder — not only at assignment time.
+            foreach (var holder in await keycloak.GetRoleMembersAsync(roleId, cancellationToken))
+            {
+                var holderBaseRole = await keycloak.GetUserBaseRoleAsync(holder.UserId, cancellationToken);
+
+                try
+                {
+                    CustomRoleService.EnsureNoBaseRoleEscalation(
+                        request.Features, AdminAppPermissions.AllowedFor(holderBaseRole));
+                }
+                catch (BaseRoleEscalationException ex)
+                {
+                    return Denied($"{ex.Message} Held by '{holder.Username}' ({holderBaseRole}).");
+                }
+            }
+        }
+
         await keycloak.AssignClientRolesToRoleAsync(roleId, appClientId, request.Features, cancellationToken);
         await LogAsync("AssignRoleFeatures", roleId, after: request, cancellationToken: cancellationToken);
 
@@ -104,6 +131,24 @@ public sealed class CustomRolesController(IActingUserAccessor actingUser, IKeycl
         catch (CustomRoleAccessDeniedException ex)
         {
             return Denied(ex.Message);
+        }
+
+        var adminPermissions = await keycloak.GetRoleClientRolesAsync(roleId, AdminAppClientId, cancellationToken);
+        if (adminPermissions.Count > 0)
+        {
+            // The assignee's ceiling is read from Keycloak, never taken from the request: a
+            // caller-supplied ceiling would be a forgeable one (ticket 006).
+            var assigneeBaseRole = await keycloak.GetUserBaseRoleAsync(request.UserId, cancellationToken);
+
+            try
+            {
+                CustomRoleService.EnsureNoBaseRoleEscalation(
+                    adminPermissions, AdminAppPermissions.AllowedFor(assigneeBaseRole));
+            }
+            catch (BaseRoleEscalationException ex)
+            {
+                return Denied(ex.Message);
+            }
         }
 
         await keycloak.AssignRoleToUserAsync(request.UserId, roleId, cancellationToken);

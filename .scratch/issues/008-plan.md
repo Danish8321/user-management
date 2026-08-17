@@ -36,10 +36,11 @@ Change: `GetUserBaseRoleAsync(userId)` (realm-role membership, `Client` when non
 GetRoleMembersAsync resolves the role id to a name first — Keycloak keys its holders endpoint by role name, not id.
 Verify: `dotnet test --filter KeycloakAdminClientTests` — **14/14 passed** (3 new) against real Keycloak. Full `dotnet test` — **119/119 passed**. Tasks 1-3 done and verified 2026-08-17.
 
-### 4. Wire the guard into both mutation paths (API)
+### 4. Wire the guard into both mutation paths (API) — DONE
 Files: `src/UserManagement.Api/Controllers/CustomRolesController.cs`, `tests/UserManagement.Api.Tests/Controllers/CustomRolesControllerTests.cs`.
 Change: on assignment, compare the role's current admin-app permissions against the assignee's ceiling; on `PUT .../apps/{adminAppClientId}/features`, compare the *new* permission set against every current holder's ceiling. Both return 403 on violation. Only the admin app's own client id triggers this — consuming-app features are unaffected.
-Verify: `dotnet test --filter CustomRolesControllerTests`, including a test that widening a role escalates nobody.
+Both guards read the ceiling from Keycloak, never from the request body (ticket 006) — a caller-supplied ceiling is forgeable.
+Verify: `dotnet test --filter CustomRolesControllerTests` — **13/13 passed** (6 new, 3 of them red first). `.claude/scripts/check.sh` — **OK** (backend 124/124, client 27/27, lint clean).
 
 ### 5. Expose the catalog and wire the UI
 Files: `src/UserManagement.Api/Controllers/AdminAppController.cs`, `src/UserManagement.Api/Dtos/AdminAppDtos.cs`, `client/src/app/features/roles/*`, `client/src/app/api-types.ts` (regenerate).
@@ -55,6 +56,6 @@ Verify: `dotnet test --filter CustomRoleAccessE2ETests`; full `.claude/scripts/c
 - [x] 1. Permission catalog + ceiling (domain)
 - [x] 2. Admin app registered as a Keycloak client
 - [x] 3. Keycloak reads: base role, role holders
-- [ ] 4. Guard wired into both mutation paths
+- [x] 4. Guard wired into both mutation paths
 - [ ] 5. Catalog endpoint + UI
 - [ ] 6. E2E escalation test
