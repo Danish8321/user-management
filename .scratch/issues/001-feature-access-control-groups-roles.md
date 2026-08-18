@@ -2,7 +2,7 @@
 id: 001
 title: Feature-Level Access Control via Keycloak Groups + Custom Roles
 labels: [ready-for-agent]
-status: open
+status: closed
 ---
 
 # Feature-Level Access Control via Keycloak Groups + Custom Roles
@@ -96,6 +96,13 @@ Both groups and custom roles are strictly single-app scoped — neither may span
 - Self-service (Client-role users managing their own groups or custom roles).
 - Multi-app groups or multi-app custom roles (spanning more than one consuming app) — explicitly rejected; strict single-app isolation is a hard requirement, not a stretch goal.
 - Bulk assignment for custom roles (only groups get bulk-assign in this slice).
+
+## Resolution
+
+Delivered across plans 001, 004, 006, 007, 008 (see `.scratch/issues/{001,004,006,007,008}-plan.md`).
+All 26 stories covered; open questions resolved as tickets 002 (resolved), 003 (documented
+decision, no code change), 005 (closed — endpoint built in plan-008), 006 (resolved — base-role
+source decision). Closed 2026-08-18.
 
 ## Further Notes
 
