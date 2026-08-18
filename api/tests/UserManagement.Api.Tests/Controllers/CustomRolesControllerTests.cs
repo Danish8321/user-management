@@ -13,7 +13,14 @@ public sealed class CustomRolesControllerTests : IClassFixture<GroupsApiFactory>
     private readonly GroupsApiFactory _factory;
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public CustomRolesControllerTests(GroupsApiFactory factory) => _factory = factory;
+    public CustomRolesControllerTests(GroupsApiFactory factory)
+    {
+        _factory = factory;
+        _factory.Keycloak.CustomRoles.Clear();
+        _factory.Keycloak.RoleMembers.Clear();
+        _factory.Keycloak.RoleClientRoles.Clear();
+        _factory.Keycloak.UserBaseRoles.Clear();
+    }
 
     private HttpClient ClientAs(string role, string? clientId = null)
     {

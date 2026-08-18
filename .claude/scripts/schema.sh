@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 
 export AUDIT_DB_CONNECTION="${AUDIT_DB_CONNECTION:-Host=localhost;Port=5433;Database=user_management_audit;Username=postgres;Password=postgres}"
 
-CTX_ARGS="--project src/UserManagement.Infrastructure --startup-project src/UserManagement.Infrastructure --context AuditDbContext"
+CTX_ARGS="--project api/src/UserManagement.Infrastructure --startup-project api/src/UserManagement.Infrastructure --context AuditDbContext"
 
 case "${1:-}" in
   new)

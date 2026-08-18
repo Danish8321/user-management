@@ -4,10 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 echo "==> dotnet build"
-dotnet build UserManagement.slnx -c Debug
+dotnet build api/UserManagement.slnx -c Debug
 
 echo "==> dotnet test"
-dotnet test UserManagement.slnx -c Debug --no-build
+dotnet test api/UserManagement.slnx -c Debug --no-build
 
 if [ -d client ]; then
   echo "==> client lint + test"
