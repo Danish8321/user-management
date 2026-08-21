@@ -10,6 +10,8 @@ A consuming app is a **Keycloak client**. Each toggleable feature in that app is
 
 This admin app never creates Keycloak clients. Steps 1–3 are one-time Keycloak configuration, done by whoever administers the realm; everything after that is day-to-day work through this app.
 
+`docs/scripts/onboard-app.sh` is a runnable reference implementing steps 1–4 with `kcadm.sh` — copy and adapt it instead of hand-translating this doc into commands.
+
 ## 1. Register the app as a Keycloak client
 
 Create a confidential client whose `clientId` is the name this app will use as `{appClientId}` everywhere:
